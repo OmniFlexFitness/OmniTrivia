@@ -681,6 +681,25 @@ const Card: React.FC<{ title: string; action?: React.ReactNode; children: React.
   </section>
 );
 
+/** Everybody in a list, face and name — the lobby, and a round with no pairings to draw. */
+const Roster: React.FC<{ players: PublicPlayer[] }> = ({ players }) => (
+  <div className="flex flex-wrap gap-3">
+    {players.map((player) => (
+      <div key={player.id} className="flex flex-col items-center gap-1 w-16">
+        <AvatarDisplay
+          avatar={player.avatar}
+          color={player.avatarColor}
+          accessory={player.avatarAccessory}
+          size="md"
+        />
+        <span className="text-[11px] text-slate-300 truncate w-full text-center">
+          {player.name}
+        </span>
+      </div>
+    ))}
+  </div>
+);
+
 /** A button big enough to hit with a thumb while walking. */
 const Big: React.FC<React.ComponentProps<typeof Button>> = ({ className = "", ...props }) => (
   <Button
@@ -1295,21 +1314,7 @@ const LobbyRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   return (
     <div className="space-y-4">
       <Card title={`Lobby · ${snapshot.players.length} in`} action={<Users size={14} className="text-neon-pink" />}>
-        <div className="flex flex-wrap gap-3">
-          {snapshot.players.map((player) => (
-            <div key={player.id} className="flex flex-col items-center gap-1 w-16">
-              <AvatarDisplay
-                avatar={player.avatar}
-                color={player.avatarColor}
-                accessory={player.avatarAccessory}
-                size="md"
-              />
-              <span className="text-[11px] text-slate-300 truncate w-full text-center">
-                {player.name}
-              </span>
-            </div>
-          ))}
-        </div>
+        <Roster players={snapshot.players} />
       </Card>
 
       <Card title={freeForAll || snapshot.roundRobin ? "Format" : "Bracket"}>
@@ -1469,6 +1474,13 @@ const WheelRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   const inMatches = snapshot.freeForAll === true && snapshot.matchPlay === true;
   // A wheel with one slice left has nothing to choose between.
   const canPick = snapshot.wheelSlices.length > 1;
+  // A free-for-all round seats everybody alone: there is nobody across from
+  // them to draw, so the round is shown as who is in it, in seat order.
+  const seated = round && isFreeForAllRound(round)
+    ? round.matchups.flatMap((matchup) =>
+        snapshot.players.filter((player) => player.id === matchup.playerAId),
+      )
+    : null;
 
   return (
     <div className="space-y-4">
@@ -1579,7 +1591,14 @@ const WheelRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
         </Card>
       )}
 
-      {round && (
+      {seated ? (
+        <Card
+          title={`In this round · ${seated.length} player${seated.length === 1 ? "" : "s"}`}
+          action={<Users size={14} className="text-neon-purple" />}
+        >
+          <Roster players={seated} />
+        </Card>
+      ) : round && (
         <Card title="This round's matchups">
           <div className="space-y-2">
             {round.matchups.map((matchup) => (
