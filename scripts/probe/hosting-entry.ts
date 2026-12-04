@@ -2190,6 +2190,25 @@ const playFreeForAll = (
       lateIn(lastMatch.state).entering !== true,
     lastMatch.reason ?? "",
   );
+  // The last match's final category: the round "after" it would open a match
+  // that is never played, so there is still nothing to deal them into.
+  const lastCategory = admit(at(GamePhase.PLAYING, 6), "late");
+  const lastOfThree = admit(at(GamePhase.PLAYING, 3, 3), "late");
+  check(
+    "nor during the last match's final category — the answer is no, not a seat in a draw nobody makes",
+    lastCategory.reason !== null &&
+      lateIn(lastCategory.state).entering !== true &&
+      lastOfThree.reason !== null &&
+      lateIn(lastOfThree.state).entering !== true &&
+      admit(at(GamePhase.PLAYING, 4), "late").reason !== null &&
+      admit(at(GamePhase.PLAYING, 5), "late").reason !== null,
+    lastCategory.reason ?? "accepted",
+  );
+  const closingCategory = admit(at(GamePhase.PLAYING, 3), "late");
+  check(
+    "during a match's final category with another match to come, they are in from that match",
+    closingCategory.reason === null && lateIn(closingCategory.state).entering === true,
+  );
   const plain = admit({ ...at(GamePhase.CATEGORY_SELECT, 2), matchPlay: false } as GameState, "late");
   check(
     "with match play off, the same wheel seats them at once, as a free-for-all always did",

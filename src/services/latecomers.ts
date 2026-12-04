@@ -117,14 +117,22 @@ export const admit = (
   // and `finishRound` deals them in when that draw is made.
   const joinsRound =
     prev.phase === GamePhase.CATEGORY_SELECT ? prev.currentRound : prev.currentRound + 1;
-  if (fieldIsHeldFor(prev, joinsRound)) {
-    const opensNext = matchOpensWith(matchNumberOf(joinsRound) + 1);
-    return opensNext > prev.totalRounds
-      ? {
-          state: prev,
-          reason: `The field is held for the whole of a match, and this is the last match of the game — ${player.name} cannot be dealt into it.`,
-        }
-      : { state: patch({ entering: true }), reason: null };
+  if (prev.freeForAll && prev.matchPlay) {
+    const held = fieldIsHeldFor(prev, joinsRound);
+    // The round they would actually take a seat in: the next match's opener
+    // when the field is held, the round being drawn otherwise.
+    const seatedIn = held ? matchOpensWith(matchNumberOf(joinsRound) + 1) : joinsRound;
+    // No such round — the game's last match is the one on the table, and
+    // that includes its final category, where the round "after" it would
+    // open a match that will never be played. Saying yes there would mark
+    // them as entering a draw nobody makes.
+    if (seatedIn > prev.totalRounds) {
+      return {
+        state: prev,
+        reason: `The field is held for the whole of a match, and this is the last match of the game — ${player.name} cannot be dealt into it.`,
+      };
+    }
+    if (held) return { state: patch({ entering: true }), reason: null };
   }
 
   if (prev.phase === GamePhase.PLAYING) {
