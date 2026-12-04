@@ -484,6 +484,21 @@ check(
   }),
 );
 
+/* A category the host picks by hand is landed the same way: the host's own
+ * wheel is turned to the chosen slice, two full turns on, so the room watches
+ * it arrive like any spin. */
+check(
+  "a hand-picked category is what the pointer reads when the wheel stops",
+  [2, 3, 5, 6, 9, 12].every((slices) =>
+    Array.from({ length: slices }).every((_, index) =>
+      [0, 37.5, -410, 1234.56].every((from) => {
+        const to = restingRotation(from, index, slices, 2);
+        return landedSliceIndex(to, slices) === index && to >= from + 720 && to < from + 1080;
+      }),
+    ),
+  ),
+);
+
 /* The host's wheel, the projector's and every phone's all draw their slices
  * from here, so a game cannot end up showing the room three different wheels. */
 check(

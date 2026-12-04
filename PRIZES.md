@@ -38,6 +38,13 @@ three highest totals after the last round (ties to more rounds won, then more
 are already paid in points — ×1.5, ×1.25 and ×1.1 on that round — so there is
 no need for a per-round prize, and the same 55 / 25 / 20 split applies.
 
+**With match play on**, the free-for-all's rounds are played in matches of
+three categories and the three places follow **matches won**, with players
+level on matches split on their totals. The 55 / 25 / 20 split applies to the
+night as before — and every match now has a winner of its own, which is a
+natural place for a small per-match prize (a round of drinks, a merch item)
+if the night wants one.
+
 Two things about Redemption matter for prize design:
 
 - **It counts the whole game, for everybody.** Redemption points build from

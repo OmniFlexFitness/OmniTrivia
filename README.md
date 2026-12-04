@@ -19,12 +19,14 @@ exactly as they are defined here, and so does the code.
 | Term | What it means |
 | --- | --- |
 | **Game** | The whole night: one host, one PIN, and the set of rounds they have loaded. |
-| **Round** | One spin of the wheel. The wheel picks a category — really picks it, from the ones not yet played — then every player still in the bracket is paired off. A round has one category and one set of questions. |
+| **Round** | One spin of the wheel. The wheel picks a category — really picks it, from the ones not yet played — or the host picks one by hand (**pick a category instead**, under the wheel), then every player still in the bracket is paired off. A round has one category and one set of questions. |
 | **Matchup** | One pairing for one round: you against one other player. Round one is drawn at random. Qualifying rounds after it pair neighbours in the standings; bracket rounds pair the highest total left against the lowest. |
 | **Qualifying round** | One of the rounds before the bracket — as many as the host sets (default 2). Nobody goes out. Beat your opponent and that round's points count **×1.5** on your total. |
 | **Seeding** | Once qualifying is over, the bracket is drawn on total score: #1 meets the lowest seed, #2 the second-lowest, and so on, and it is re-drawn the same way every round. The top seed is owed the spare seat when the field is odd. |
 | **Final series** | The final is **best of 3** — each game its own spin and its own round, first to two wins takes the night. |
-| **Match** | A matchup actually being played — the round's questions, answered by the two people in it. A round has one match per matchup, and every match runs at its own pace. |
+| **Match** | A matchup actually being played — the round's questions, answered by the two people in it. A round has one match per matchup, and every match runs at its own pace. (In **match play** the word means something bigger — see the next row. A free-for-all has no matchups, so the two never meet in one game.) |
+| **Match play** | The option that pairs with a free-for-all, switched on directly under it. The rounds are played in **matches of three categories**: rounds 1–3 are match one, 4–6 match two, and so on. Everybody starts a match level, the highest score across its three categories wins it, the **same pool of players** is held for the whole match, and the night goes to whoever wins the **most matches**. |
+| **Away** | A player the room has stopped waiting for. Two questions in a row left to run out on the clock marks them away automatically; the host can also **MARK AWAY** or **BRING BACK** anyone by hand. Away, they keep their seat, their clock and every point — they are simply left out of everything that waits for the field. Any answer, or a tap on NEXT, brings them straight back. |
 | **Bracket** | Single elimination by default. The higher round score in a matchup advances; the other player is out of the bracket — not out of the game. When the field is odd, the spare seat goes to a **wildcard** from the Redemption Table, or, if nobody there has earned one, to a **bye**. Either way it lands on whoever has had the fewest so far, so the same person cannot keep drawing it. |
 | **Loser's bracket** | Optional double elimination, switched on at setup or in the lobby. A first loss drops a player into the loser's bracket instead of out; a loss there ends their night. Both sides play in every round, on the same category, and the last player on each side meets in a best-of-3 **grand final**. |
 | **Redemption Table** | Where a player knocked out of the bracket keeps playing: every round, same spin, same category, same questions, their own seat and nobody across from them. Their **redemption score** keeps building there — the points they answered their way to in every round of the game, qualifying and bracket included — and it decides the redemption prize (third place). |
@@ -32,10 +34,10 @@ exactly as they are defined here, and so does the code.
 | **Free-for-all** | The third format, switched on at setup, in the lobby or from the remote instead of a bracket or a round robin. No matchups: every player has a seat of their own each round and plays against the whole room, Kahoot style. After every round its leaderboard goes up and that round's **1st, 2nd and 3rd** are paid a **placement bonus** — the round counts **×1.5**, **×1.25** and **×1.1** on their totals. Nobody goes out, the night runs exactly the **number of rounds** the host set, and the highest total after the last one wins. |
 | **END GAME** | The host's button — on the desk and the remote, from the wheel, during a round or between rounds — that stops the night where it stands and puts the final results up. A round in play is settled first on the scores as they stand; an unplayed draw is dropped. 1st, 2nd and 3rd are called on what was played. |
 | **Wildcard** | The bracket's odd seat, handed to the best round on the Redemption Table instead of a free bye. One per player per game, never on a round of zero. In a loser's-bracket game it comes back into the loser's bracket only. |
-| **Remote** | A tablet or phone running the round for the host — spin, start, pause, +10s, close, end the round, next round — once it has the PIN and the host password. The host's window still runs the game; the remote drives it. |
+| **Remote** | A tablet or phone running the round for the host — spin or pick the category, start, pause, +10s, close, mark a player away, end the round, next round — once it has the PIN and the host password. The host's window still runs the game; the remote drives it. |
 | **Category pool** | The host's own standing list of categories. The end-of-round vote draws its options from it. It is separate from the questions a game happens to be loaded with. |
 | **Rejoin code** | Four digits dealt to a player when they join — random, and theirs to change before they confirm. Their name and that code get them back into the same seat — score, streak and place in the bracket — from any phone, at any point in the game. |
-| **Bench** | Where somebody who joins after **START GAME** waits: in the room, not drawn and not waited on — and off the big screen, so only the host sees them. The host deals them in, or turns them away, from the desk or the remote. On round one's wheel, dealing somebody in draws round one again with them in it; on later wheels and between rounds they go into the draw on the screen; during a round they are in from the next draw. In qualifying they join the field; once the bracket is drawn they start on the Redemption Table, and **BACK IN** can send them, or anyone knocked out, into the bracket. |
+| **Bench** | Where somebody who joins after **START GAME** waits: in the room, not drawn and not waited on — and off the big screen, so only the host sees them. The host deals them in, or turns them away, from the desk or the remote. On round one's wheel, dealing somebody in draws round one again with them in it; on later wheels and between rounds they go into the draw on the screen; during a round they are in from the next draw. In qualifying they join the field; once the bracket is drawn they start on the Redemption Table, and **BACK IN** can send them, or anyone knocked out, into the bracket. In **match play** the field is held for a whole match, so somebody dealt in part-way through one is in from the next match's first round. |
 | **Host password** | What the host sets when they open the game. With the PIN it takes the running game back on any device if the host's window closes, reloads or dies. |
 
 ### How a game runs
@@ -127,6 +129,52 @@ The multipliers live in `PLACE_MULTIPLIERS` in `src/constants.ts`.
 rounds and checks every round's places and bonuses against an independent
 ranking, that nobody is knocked out or crowned early, and that the night goes
 to the highest total.
+
+### Match play: best of three categories
+
+Switch **MATCH PLAY** on under the free-for-all switch — at setup, in the
+lobby or from the remote, any time before **START GAME**. It only exists with
+a free-for-all under it, because it is that format's rounds it groups:
+
+- **Three categories make a match.** Rounds 1–3 are match one, 4–6 match two,
+  and so on. Each round is still one spin (or one pick) and one category, so
+  a match is three *different* categories. The wheel, the projector and every
+  phone say where the room is: "match 2, category 1 of 3".
+- **Everybody starts a match level.** A **match score** is what a player made
+  in that match's three rounds — points answered plus the round placement
+  bonuses — and nothing from the match before is carried into it.
+- **The highest match score wins the match.** A tie goes to more 1sts in the
+  match's rounds, then more 2nds, then more 3rds, then more points answered,
+  then the order the match was drawn in. A match nobody scored in has no
+  winner.
+- **The same pool for the whole match.** The field is held from a match's
+  first category to its last. A latecomer the host deals in mid-match is
+  marked *in from the next match* and seated when it opens; on the wheel that
+  opens a match, or between matches, they are seated at once. In the last
+  match there is no next one, so the host is told they cannot be dealt in.
+- **The match table.** After every category the projector, the desk, the
+  remote and every phone show the match so far — each player's score in each
+  category and the total — and after the third it is the result, with the
+  winner crowned. A one-line ledger under it keeps the night: who took each
+  match, and who leads the one in play.
+- **Most matches won takes the night.** 1st, 2nd and 3rd follow matches won;
+  players level on matches are split on their totals, the way a plain
+  free-for-all ranks them.
+- **Rounds that do not divide by three** end the night on a shorter match:
+  seven rounds is two full matches and a one-category decider. The switch
+  says how the rounds you loaded divide before you start.
+- **END GAME** part-way through a match counts that match on the categories
+  it got.
+
+Nothing extra is stored for any of this. A settled free-for-all round already
+records every player's points and bonus, so every screen works the match out
+from the same rounds with the same functions (`matchTable`, `matchWinnerId`,
+`matchPlayStandings` in `src/services/bracket.ts`) and none of them can call a
+different winner. The match length is `MATCH_ROUNDS` in `src/constants.ts`.
+`npm run check-hosting` checks the match scores against an independent sum,
+the tiebreaks, a short last match, a match cut short, that the night goes to
+matches won rather than the biggest total, and every moment a latecomer can
+be dealt in.
 
 ### The loser's bracket
 
@@ -242,6 +290,40 @@ whichever question the *slowest* player in the room is still working on, and
 only puts the answer up once every player has been through it. Nobody can be
 shown a question — or an answer — ahead of where they are. The field board down
 the side is where the room watches somebody pull three questions clear.
+
+### A player who has stopped playing
+
+Trailing the slowest player has one bad case: a phone left face-down on a
+table is the slowest player on *every* question. The big screen sat through a
+full clock each time, and the host watched "1 still answering" knowing nobody
+was. So a player can be **away**:
+
+- **Two in a row.** A question that runs out on the clock with no answer is a
+  miss; two misses in a row (`INACTIVE_AFTER_MISSES` in `src/constants.ts`)
+  marks the player away. An answer in between resets the count. A question
+  the *host* closed is not a miss, and bots are never away.
+- **What changes.** Nothing that waits for the field waits for them: the big
+  screen's lock-in, its countdown and its "N still on it" count, the desk's
+  and the remote's "waiting on" counts, and the end of the round. Once
+  everybody else is through, the round is settled and the away seat is
+  retired where it stands — unscored, exactly as **END ROUND NOW** would.
+- **What does not.** They keep their seat, their clock, their score and their
+  place in the game. Their phone says "You're marked away" and how to come
+  back.
+- **Coming back is one tap.** Any answer, or **NEXT**, and they are back in,
+  with a clean count. It carries from round to round until they do — and is
+  wiped by **START GAME** and **PLAY AGAIN**.
+- **The host's own switch.** The desk's big-screen panel names exactly who
+  the room is **waiting on**, with each player's clock and misses, and a
+  **MARK AWAY** beside every name; the away list under it has **BRING BACK**.
+  The same two are on each seat card and on the remote. Marking the last
+  holdout away moves the big screen on at once.
+- **A room that has all gone quiet is not skipped.** If *every* seat in the
+  round is away there is nobody to move on for, so the round waits as it
+  always did.
+
+The projector marks away players on its lock-in strip ("zz") and says how
+many it is not waiting for.
 
 ### How points work
 
@@ -811,8 +893,11 @@ the header of the control screen — has a link and a QR code for each:
   `?view=remote&pin=1234` and type the host password — in any letter case.
   Either way the round runs from wherever you are standing: add bots, set
   your own name and avatar, and start the game, turn the loser's bracket on or
-  off in the lobby, **spin** the wheel (the laptop's wheel spins, lands and
-  decides, exactly as if you had pressed it there), **start the round**,
+  off in the lobby, switch **match play** on under a free-for-all, **spin**
+  the wheel (the laptop's wheel spins, lands and decides, exactly as if you
+  had pressed it there) or **pick the category yourself** from the list under
+  it, **start the round**, **mark** a player **away** or **bring** them
+  **back**,
   pause / +10s / close one table or every table, **move the room on**, **end
   the round**, **deal in** or **turn away** latecomers, send players **back
   in**, change the big-screen text, switch auto-advance, cast your own vote
@@ -972,7 +1057,12 @@ without the hash ever being readable, is in
    broadcast on another device or the controls on your tablet.
 5. **START GAME** → **SPIN THE WHEEL** each round, then **START ROUND**. The
    spin decides the category: whichever slice stops under the pointer is what
-   the room plays, and it comes off the wheel for the rest of the game. That
+   the room plays, and it comes off the wheel for the rest of the game. To
+   choose it yourself — a themed round, a category the room has been asking
+   for — open **pick a category instead** under the wheel and tap one: the
+   wheel turns to that slice so the room still watches it land, every other
+   category stays on the wheel, and you can pick or spin again until
+   **START ROUND**. That
    deals every matchup its match, every player their own seat in it, and stops
    coordinating them. Your own match sits beside the controls, with an
    **answering on/off** toggle: off takes you out of the round so nothing waits
@@ -986,7 +1076,10 @@ without the hash ever being readable, is in
    the whole round wherever it has got to.
 7. The projector follows the field: it holds whichever question the slowest
    player is still on, and puts the answer up once everyone is through it.
-   **MOVE THE ROOM ON** does that by hand when **auto-advance** is off.
+   **MOVE THE ROOM ON** does that by hand when **auto-advance** is off. A
+   player who lets two questions in a row run out is marked **away** and no
+   longer counted as the slowest; **Waiting on** in the big-screen panel
+   names who the room is still holding for, with **MARK AWAY** beside each.
 8. At the end of a round the broadcast shows the round's results, the standings,
    the bracket including who is up against whom next, and the **vote on what to
    play next time**. **START ROUND N** to carry on.
@@ -1070,7 +1163,11 @@ looking, and the round only ends once the big screen has caught up. It also
 covers the bracket — that a bye moves to somebody who has not had one, and
 that the draw after round one is fixed rather than redrawn — and the likes and
 the ballot, that a re-sent like still counts once and that every screen is
-published the same four options.
+published the same four options. And it covers the player who has stopped
+playing: that one miss is not enough and two in a row is, that the round then
+ends without sitting through their clock, that their seat is retired unscored,
+that an answer or NEXT brings them back, that a host-closed question and a bot
+never count, and that a room where everybody is away is not skipped.
 
 Coming back from a disconnect is checked the same way, and it is the half worth
 checking hardest, because the same code that lets somebody back into their own
@@ -1102,8 +1199,10 @@ whose option order *is* the answer (true/false, slider, range, closest number,
 the puzzles, typed answers) are left alone, checked against
 `questions.example.csv` through the real parser; that an import is trimmed to
 the categories the host kept and the ceilings they set; that the slice under
-the pointer is the slice the spin planned for, at every wheel size; and that
-the category a round is played on is the one the wheel stopped on.
+the pointer is the slice the spin planned for, at every wheel size; that a
+category the host picks by hand is the one the pointer reads when the wheel
+stops; and that the category a round is played on is the one the wheel
+stopped on.
 
 ## What this is not
 

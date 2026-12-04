@@ -58,6 +58,20 @@ export const WIN_MULTIPLIER = 1.5;
  * second and third step down from it. Index 0 is 1st place.
  */
 export const PLACE_MULTIPLIERS: readonly number[] = [1.5, 1.25, 1.1];
+/**
+ * Match play, the option that pairs with a free-for-all: this many rounds —
+ * this many separate categories — make one match, and the best score across
+ * them wins it. The field is held for the whole of a match: nobody is dealt in
+ * part-way through one.
+ */
+export const MATCH_ROUNDS = 3;
+/**
+ * A player who lets this many questions in a row run out on the clock without
+ * answering is marked away, and the room stops waiting on them. One missed
+ * question is somebody thinking too long; two in a row is a phone face-down on
+ * the table. Any answer, or a tap on NEXT, brings them straight back.
+ */
+export const INACTIVE_AFTER_MISSES = 2;
 /** Games in the final — first to more than half takes the night. */
 export const FINAL_BEST_OF = 3;
 /** Rounds before the bracket, unless the host chooses otherwise. */

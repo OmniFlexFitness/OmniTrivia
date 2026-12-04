@@ -36,10 +36,17 @@ import {
   passwordSpellings,
 } from "../services/remoteControl";
 import { parseHostEnvelope, readHostSession } from "../services/hostSession";
-import { buildReveal, seatsOf } from "../services/snapshot";
+import { buildReveal, publicAwayIds, seatsOf } from "../services/snapshot";
 import {
+  categoryOfMatch,
+  fieldIsHeldFor,
   gameFormat,
   isFreeForAllRound,
+  isMatchCloser,
+  matchCountFor,
+  matchLength,
+  matchNumberOf,
+  matchWinnerId,
   matchupById,
   roundRobinRounds,
   roundsToDecide,
@@ -47,10 +54,12 @@ import {
 } from "../services/bracket";
 import AvatarDisplay from "./AvatarDisplay";
 import PrizePodium from "./PrizePodium";
+import MatchBoard, { MatchLedger } from "./MatchBoard";
+import { matchPlanText } from "./MatchPlayToggle";
 import RoundPlacings from "./RoundPlacings";
 import { PLACE_MULTIPLIER_TEXT } from "./FreeForAllToggle";
 import QualifyingRoundsControl from "./QualifyingRoundsControl";
-import { AVATARS, FINAL_BEST_OF } from "../constants";
+import { AVATARS, FINAL_BEST_OF, MATCH_ROUNDS } from "../constants";
 import BracketView, { MatchupCard, SideTag } from "./BracketView";
 import CategoryVotePanel from "./CategoryVotePanel";
 import CategoryLikeButton from "./CategoryLikeButton";
@@ -76,6 +85,8 @@ import {
   Flag,
   Hourglass,
   KeyRound,
+  Layers,
+  ListChecks,
   Loader2,
   LogOut,
   Pause,
@@ -766,6 +777,38 @@ const seatLine = (seat: PublicSeat, questions: number): string => {
   return `${where} · ${seat.timeLeft}s${seat.answered ? " · in" : ""}`;
 };
 
+/** The mark on a player the room has stopped waiting for. */
+const AwayTag: React.FC = () => (
+  <span className="px-1.5 rounded border border-amber-400/60 text-[9px] font-mono uppercase tracking-widest text-amber-300 shrink-0">
+    AWAY
+  </span>
+);
+
+/**
+ * Mark one player away, or bring them back — the same switch the desk has.
+ * Away, the big screen and the round stop waiting on them; they keep their
+ * seat and score, and any answer from their phone brings them back.
+ */
+const AwayButton: React.FC<{ player: PublicPlayer; send: Send }> = ({ player, send }) => {
+  const away = player.inactive === true;
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        send(
+          { kind: "set-player-inactive", playerId: player.id, inactive: !away },
+          away ? `Bring ${player.name} back` : `Mark ${player.name} away`,
+        )
+      }
+      className={`shrink-0 px-2 py-2 rounded border text-[10px] font-mono uppercase tracking-widest ${
+        away ? "border-neon-green/60 text-neon-green" : "border-slate-600 text-slate-400"
+      }`}
+    >
+      {away ? "bring back" : "mark away"}
+    </button>
+  );
+};
+
 const LaneRemote: React.FC<{
   lane: PublicLane;
   snapshot: BroadcastSnapshot;
@@ -822,7 +865,10 @@ const LaneRemote: React.FC<{
                 />
               )}
               <div className="flex-1 min-w-0">
-                <div className="font-bold text-white truncate">{player?.name ?? "Unknown"}</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-bold text-white truncate">{player?.name ?? "Unknown"}</span>
+                  {player?.inactive && <AwayTag />}
+                </div>
                 <div
                   className={`text-[11px] font-mono uppercase tracking-widest ${
                     seat.status === LaneStatus.ANSWERING && seat.timeLeft <= 5 && !seat.timerPaused
@@ -833,6 +879,10 @@ const LaneRemote: React.FC<{
                   {seatLine(seat, snapshot.questionsInRound)}
                 </div>
               </div>
+              {/* Bots are never away, and a finished seat has nothing left to wait on. */}
+              {player && !player.isBot && seat.status !== LaneStatus.DONE && (
+                <AwayButton player={player} send={send} />
+              )}
             </div>
           </React.Fragment>
         );
@@ -907,6 +957,11 @@ const BenchRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   const bench = snapshot.players.filter((player) => player.benched);
   if (bench.length === 0) return null;
   const waiting = bench.filter((player) => !player.entering);
+  // Match play holds the field for a whole match: the way in is the round
+  // that opens the next one.
+  const joinsRound =
+    snapshot.phase === GamePhase.CATEGORY_SELECT ? snapshot.roundNumber : snapshot.roundNumber + 1;
+  const held = fieldIsHeldFor(snapshot, joinsRound);
 
   return (
     <Card
@@ -929,7 +984,7 @@ const BenchRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
             <span className="flex-1 min-w-0 truncate font-bold">{player.name}</span>
             {player.entering ? (
               <span className="text-[10px] font-mono uppercase tracking-widest text-neon-green">
-                in from next round
+                {held ? "in from next match" : "in from next round"}
               </span>
             ) : (
               <>
@@ -954,11 +1009,13 @@ const BenchRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
         ))}
       </div>
       <p className="text-[11px] text-slate-500 mt-2 leading-snug">
-        {snapshot.phase === GamePhase.PLAYING
-          ? "In from the next round."
-          : snapshot.phase === GamePhase.CATEGORY_SELECT && snapshot.roundNumber === 1
-            ? "Round one is drawn again with them in it."
-            : "Into the draw on the screen."}{" "}
+        {snapshot.phase === GamePhase.CATEGORY_SELECT && snapshot.roundNumber === 1
+          ? "Round one is drawn again with them in it."
+          : held
+            ? `The field is held for the whole of match ${matchNumberOf(joinsRound)} — they are dealt in when the next match opens.`
+            : snapshot.phase === GamePhase.PLAYING
+              ? "In from the next round."
+              : "Into the draw on the screen."}{" "}
         In qualifying they join the field; once the bracket is drawn they start on
         the Redemption Table.
       </p>
@@ -974,7 +1031,9 @@ const Standings: React.FC<{
   reinstate?: (player: PublicPlayer) => void;
   /** Points as the host window has them right now, mid-round included. */
   live?: Map<string, LiveScore>;
-}> = ({ players, codes, showCodes, reinstate, live }) => {
+  /** Set while a game is running: bring an away player back from this list. */
+  bringBack?: (player: PublicPlayer) => void;
+}> = ({ players, codes, showCodes, reinstate, live, bringBack }) => {
   const scoreOf = (player: PublicPlayer) => live?.get(player.id)?.score ?? player.score;
   return (
   <div className="space-y-1.5">
@@ -1018,6 +1077,15 @@ const Standings: React.FC<{
             <span className="px-1.5 rounded border border-slate-500 text-[9px] font-mono uppercase text-slate-400">
               {player.entering ? "NEXT" : "BENCH"}
             </span>
+          )}
+          {player.inactive && <AwayTag />}
+          {player.inactive && bringBack && (
+            <button
+              onClick={() => bringBack(player)}
+              className="px-1.5 py-0.5 rounded border border-neon-green/60 text-[9px] font-mono uppercase text-neon-green"
+            >
+              bring back
+            </button>
           )}
           {player.eliminated && !player.benched && reinstate && (
             player.entering ? (
@@ -1215,6 +1283,8 @@ const LobbyRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   const qualifying = snapshot.qualifyingRounds ?? 0;
   // Older hosts publish no free-for-all setting; their games were never one.
   const freeForAll = snapshot.freeForAll === true;
+  // Older hosts publish no match-play setting either.
+  const matchPlay = freeForAll && snapshot.matchPlay === true;
   const needed = roundsToDecide(
     snapshot.players.length,
     snapshot.losersBracket,
@@ -1263,11 +1333,38 @@ const LobbyRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
             </span>
             <span className="block text-xs text-slate-400">
               {freeForAll
-                ? `Everyone against everyone · top 3 each round count ${PLACE_MULTIPLIER_TEXT} · ${snapshot.totalRounds} rounds, highest total wins`
+                ? `Everyone against everyone · top 3 each round count ${PLACE_MULTIPLIER_TEXT} · ${snapshot.totalRounds} rounds, ${matchPlay ? "most matches won wins" : "highest total wins"}`
                 : "Off — players are paired off each round"}
             </span>
           </span>
         </button>
+        {freeForAll && (
+          <button
+            onClick={() =>
+              send(
+                { kind: "set-match-play", enabled: !matchPlay },
+                matchPlay ? "Match play off" : "Match play on",
+              )
+            }
+            className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left mb-3 ${
+              matchPlay
+                ? "border-neon-blue/70 bg-neon-blue/10 text-white"
+                : "border-slate-600 text-slate-300"
+            }`}
+          >
+            <Layers size={20} className={matchPlay ? "text-neon-blue" : ""} />
+            <span className="flex-1">
+              <span className="block font-bold">
+                Match play {matchPlay ? "on" : "off"} · best of {MATCH_ROUNDS} categories
+              </span>
+              <span className="block text-xs text-slate-400">
+                {matchPlay
+                  ? `Every ${MATCH_ROUNDS} rounds are one match with its own winner, the same players stay in for the whole match, most matches won takes the night · ${snapshot.totalRounds} rounds loaded: ${matchPlanText(snapshot.totalRounds)}`
+                  : "Off — one running total decides the night"}
+              </span>
+            </span>
+          </button>
+        )}
         {!freeForAll && (
         <button
           onClick={() =>
@@ -1365,12 +1462,23 @@ const WheelRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   send,
 }) => {
   const [settled, setSettled] = useState<Category | null>(null);
+  const [picking, setPicking] = useState(false);
   const round = snapshot.bracket[snapshot.roundNumber - 1];
   const landed = !snapshot.wheelSpinning && snapshot.category;
+  const matchNumber = matchNumberOf(snapshot.roundNumber);
+  const inMatches = snapshot.freeForAll === true && snapshot.matchPlay === true;
+  // A wheel with one slice left has nothing to choose between.
+  const canPick = snapshot.wheelSlices.length > 1;
 
   return (
     <div className="space-y-4">
-      <Card title={`Round ${snapshot.roundNumber} of ${snapshot.totalRounds} · the wheel`}>
+      <Card
+        title={`Round ${snapshot.roundNumber} of ${snapshot.totalRounds} · the wheel${
+          inMatches
+            ? ` · match ${matchNumber}, category ${categoryOfMatch(snapshot.roundNumber)} of ${matchLength(matchNumber, snapshot.totalRounds)}`
+            : ""
+        }`}
+      >
         <div className="flex flex-col items-center gap-4">
           {snapshot.wheelSlices.length > 0 && (
             <SpectatorWheel
@@ -1412,6 +1520,56 @@ const WheelRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
               START ROUND <ArrowRight size={18} />
             </Big>
           </div>
+
+          {/* The host's own choice instead of the wheel's: the wheel turns to
+              the slice picked, so the room still sees it land. */}
+          {canPick && (
+            <div className="w-full">
+              <button
+                type="button"
+                disabled={snapshot.wheelSpinning}
+                onClick={() => setPicking((open) => !open)}
+                aria-expanded={picking}
+                className="w-full flex items-center justify-center gap-2 py-2 text-[11px] font-mono uppercase tracking-widest text-slate-400 disabled:opacity-40"
+              >
+                <ListChecks size={14} />
+                {picking ? "close the list" : "or pick the category yourself"}
+              </button>
+              {picking && (
+                <div className="grid grid-cols-2 gap-2 mt-1">
+                  {snapshot.wheelSlices.map((category) => {
+                    const chosen = landed && snapshot.category?.id === category.id;
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        disabled={snapshot.wheelSpinning}
+                        onClick={() => {
+                          send(
+                            {
+                              kind: "pick-category",
+                              round: snapshot.roundNumber,
+                              categoryId: category.id,
+                            },
+                            `Pick ${category.name}`,
+                          );
+                          setPicking(false);
+                        }}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm font-bold disabled:opacity-40 ${
+                          chosen
+                            ? "border-neon-green/70 bg-neon-green/10 text-white"
+                            : "border-slate-600 text-slate-200"
+                        }`}
+                      >
+                        <span className="text-lg shrink-0">{category.icon}</span>
+                        <span className="min-w-0 truncate">{category.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -1471,7 +1629,13 @@ const PlayingRemote: React.FC<{
   const anyRunning = seats.some(
     (seat) => seat.status === LaneStatus.ANSWERING && !seat.timerPaused,
   );
-  const live = seats.filter((seat) => seat.status !== LaneStatus.DONE).length;
+  // Players the room has stopped waiting for — nobody, when every seat in
+  // the round is away, exactly as the host window counts it.
+  const awayIds = publicAwayIds(snapshot);
+  const open = seats.filter((seat) => seat.status !== LaneStatus.DONE);
+  const away = open.filter((seat) => awayIds.has(seat.playerId));
+  const live = open.length - away.length;
+  const soloSeats = snapshot.freeForAll === true;
   const ordered = [...snapshot.lanes].sort(
     (a, b) => Number(a.status === LaneStatus.DONE) - Number(b.status === LaneStatus.DONE),
   );
@@ -1482,7 +1646,8 @@ const PlayingRemote: React.FC<{
         title={`Round ${snapshot.roundNumber} · every table`}
         action={
           <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400">
-            {seats.length - live}/{seats.length} through
+            {seats.length - open.length}/{seats.length - away.length} through
+            {away.length > 0 ? ` · ${away.length} away` : ""}
           </span>
         }
       >
@@ -1510,7 +1675,9 @@ const PlayingRemote: React.FC<{
             }
             confirmText={
               live > 0
-                ? `${live} player${live === 1 ? "" : "s"} still answering. The round is settled on the scores as they stand.`
+                ? `${live} player${live === 1 ? "" : "s"} still answering${
+                    away.length > 0 ? ` (${away.length} more away)` : ""
+                  }. The round is settled on the scores as they stand.`
                 : "Everyone is through — go straight to the results?"
             }
             onConfirm={() => send({ kind: "end-round", round: snapshot.roundNumber }, "End the round")}
@@ -1532,7 +1699,9 @@ const PlayingRemote: React.FC<{
               held={hostStillOn(snapshot, snapshot.questionNumber - 1)}
             />
             <div className="text-[11px] font-mono uppercase tracking-widest text-slate-500">
-              {snapshot.lanesCompleted}/{snapshot.lanesInPlay} matches through it
+              {snapshot.lanesCompleted}/{snapshot.lanesInPlay}{" "}
+              {soloSeats ? "players" : "matchups"} through it
+              {away.length > 0 ? ` · ${away.length} away, not waited on` : ""}
             </div>
             {snapshot.roomLockedIn && snapshot.autoAdvance && snapshot.revealSecondsLeft > 0 && (
               <div className="text-[11px] font-mono uppercase tracking-widest text-neon-green">
@@ -1647,6 +1816,16 @@ const RoundEndRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
 }) => {
   const round = snapshot.bracket[snapshot.roundNumber - 1];
   const isLast = snapshot.championId !== null || snapshot.roundNumber >= snapshot.totalRounds;
+  // Match play: which match this round belongs to, and whether it decided it.
+  const inMatches =
+    Boolean(round && isFreeForAllRound(round)) && snapshot.matchPlay === true;
+  const matchNumber = matchNumberOf(snapshot.roundNumber);
+  const matchOver = inMatches && isMatchCloser(snapshot.roundNumber, snapshot.totalRounds);
+  const matchWinner = matchOver
+    ? snapshot.players.find(
+        (p) => p.id === matchWinnerId(snapshot.bracket, matchNumber, snapshot.totalRounds),
+      )
+    : undefined;
 
   return (
     <div className="space-y-4">
@@ -1670,6 +1849,14 @@ const RoundEndRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
           <p className="text-sm text-slate-400">
             {snapshot.championId
               ? "The bracket is decided — one player is left standing."
+              : inMatches
+                ? matchOver
+                  ? `Match ${matchNumber} is decided${matchWinner ? ` — ${matchWinner.name} takes it` : ", and nobody scored in it"}. ${
+                      snapshot.roundNumber < snapshot.totalRounds
+                        ? `Match ${matchNumber + 1} of ${matchCountFor(snapshot.totalRounds)} is up next: everybody starts it level.`
+                        : "That was the last match — most matches won takes the night."
+                    }`
+                  : `Category ${categoryOfMatch(snapshot.roundNumber)} of ${matchLength(matchNumber, snapshot.totalRounds)} in match ${matchNumber} is in. The same players carry on to the next category.`
               : round && isFreeForAllRound(round)
                 ? snapshot.roundNumber < snapshot.totalRounds
                   ? `The round's 1st, 2nd and 3rd are paid. Round ${snapshot.roundNumber + 1} of ${snapshot.totalRounds} is up next — the highest total after round ${snapshot.totalRounds} wins.`
@@ -1683,6 +1870,18 @@ const RoundEndRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
           <LikeRemote snapshot={snapshot} send={send} />
         </div>
       </Card>
+
+      {inMatches && (
+        <Card title={matchOver ? `Match ${matchNumber} result` : `Match ${matchNumber} so far`}>
+          <MatchBoard
+            rounds={snapshot.bracket}
+            matchNumber={matchNumber}
+            totalRounds={snapshot.totalRounds}
+            players={snapshot.players}
+            size="desk"
+          />
+        </Card>
+      )}
 
       {round && isFreeForAllRound(round) ? (
         <Card title={`Round ${snapshot.roundNumber} leaderboard`}>
@@ -1715,6 +1914,7 @@ const GameOverRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
   send,
 }) => {
   const champion = snapshot.players.find((p) => p.id === snapshot.championId);
+  const matchPlay = snapshot.freeForAll === true && snapshot.matchPlay === true;
   return (
     <div className="space-y-4">
       <Card title="Game over">
@@ -1729,6 +1929,7 @@ const GameOverRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
             bracket={snapshot.bracket}
             championId={snapshot.championId}
             format={gameFormat(snapshot)}
+            matchPlay={matchPlay}
             hideChampion
             className="pt-2 text-left"
           />
@@ -1738,6 +1939,11 @@ const GameOverRemote: React.FC<{ snapshot: BroadcastSnapshot; send: Send }> = ({
           </div>
         </div>
       </Card>
+      {matchPlay && (
+        <Card title="Match by match">
+          <MatchLedger rounds={snapshot.bracket} players={snapshot.players} size="desk" />
+        </Card>
+      )}
       <ConfirmBig
         variant="secondary"
         label={
@@ -2002,6 +2208,17 @@ const RemoteControlScreen: React.FC = () => {
                 codes={link.codes}
                 showCodes={showCodes}
                 live={snapshot.phase === GamePhase.PLAYING ? link.liveScores : undefined}
+                bringBack={
+                  snapshot.phase === GamePhase.CATEGORY_SELECT ||
+                  snapshot.phase === GamePhase.PLAYING ||
+                  snapshot.phase === GamePhase.ROUND_END
+                    ? (player) =>
+                        send(
+                          { kind: "set-player-inactive", playerId: player.id, inactive: false },
+                          `Bring ${player.name} back`,
+                        )
+                    : undefined
+                }
                 reinstate={
                   snapshot.phase === GamePhase.CATEGORY_SELECT ||
                   snapshot.phase === GamePhase.PLAYING ||

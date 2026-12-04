@@ -72,6 +72,7 @@ export type PersistedHostState = Pick<
   | "qualifyingRounds"
   | "roundRobin"
   | "freeForAll"
+  | "matchPlay"
   | "botsEnabled"
   | "theme"
   | "typedAnswersEnabled"
@@ -157,6 +158,7 @@ export const captureHostState = (state: GameState): PersistedHostState => ({
   qualifyingRounds: state.qualifyingRounds,
   roundRobin: state.roundRobin,
   freeForAll: state.freeForAll,
+  matchPlay: state.matchPlay,
   botsEnabled: state.botsEnabled,
   theme: state.theme,
   typedAnswersEnabled: state.typedAnswersEnabled,
@@ -271,6 +273,8 @@ export const applyHostState = (
   roundRobin: state.roundRobin === true,
   // A game saved before free-for-alls existed was not one.
   freeForAll: state.freeForAll === true,
+  // A save from before match play has none, and that means off.
+  matchPlay: state.matchPlay === true,
   // Games saved before bots could be turned off always allowed them.
   botsEnabled: state.botsEnabled !== false,
   // A game saved before themes keeps whatever this window is showing.

@@ -11,13 +11,14 @@ import LosersBracketToggle from './LosersBracketToggle';
 import QualifyingRoundsControl from "./QualifyingRoundsControl";
 import RoundRobinToggle from "./RoundRobinToggle";
 import FreeForAllToggle, { PLACE_MULTIPLIER_TEXT } from "./FreeForAllToggle";
+import MatchPlayToggle, { matchPlanText } from "./MatchPlayToggle";
 import BotsToggle from './BotsToggle';
 import HostScreensPanel from './HostScreensPanel';
 import BroadcastTextEditor from './BroadcastTextEditor';
 import { Users, Zap, Settings, UserPlus, PlayCircle, Monitor, KeyRound, Eye, EyeOff, Tablet } from 'lucide-react';
 
 const LobbyScreen: React.FC = () => {
-  const { players, startGame, isHost, totalRounds, questionsPerRound, gamePin, gameName, hostPassword, addBot, hostJoinAsPlayer, currentPlayerId, openBroadcast, broadcastConnected, roomWarning, losersBracket, setLosersBracket, qualifyingRounds, setQualifyingRounds, roundRobin, setRoundRobin, freeForAll, setFreeForAll, remotes, botsEnabled, setBotsEnabled, theme, setTheme } = useGame();
+  const { players, startGame, isHost, totalRounds, questionsPerRound, gamePin, gameName, hostPassword, addBot, hostJoinAsPlayer, currentPlayerId, openBroadcast, broadcastConnected, roomWarning, losersBracket, setLosersBracket, qualifyingRounds, setQualifyingRounds, roundRobin, setRoundRobin, freeForAll, setFreeForAll, matchPlay, setMatchPlay, remotes, botsEnabled, setBotsEnabled, theme, setTheme } = useGame();
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showScreens, setShowScreens] = useState(false);
   // Codes are hidden until asked for, for the same reason the password is:
@@ -191,7 +192,15 @@ const LobbyScreen: React.FC = () => {
                   enabled={freeForAll}
                   onChange={setFreeForAll}
                   rounds={totalRounds}
+                  matchPlay={matchPlay}
                 />
+                {freeForAll && (
+                  <MatchPlayToggle
+                    enabled={matchPlay}
+                    onChange={setMatchPlay}
+                    rounds={totalRounds}
+                  />
+                )}
                 {!freeForAll && (
                   <RoundRobinToggle
                     enabled={roundRobin}
@@ -232,6 +241,11 @@ const LobbyScreen: React.FC = () => {
                 {freeForAll && (
                   <div className="mt-3 text-xs font-mono uppercase tracking-widest text-neon-purple">
                     Free-for-all — everyone against everyone, top 3 each round count {PLACE_MULTIPLIER_TEXT}
+                  </div>
+                )}
+                {freeForAll && matchPlay && (
+                  <div className="mt-3 text-xs font-mono uppercase tracking-widest text-neon-blue">
+                    Match play — {matchPlanText(totalRounds)}, best score across a match wins it
                   </div>
                 )}
                 {!freeForAll && roundRobin && (

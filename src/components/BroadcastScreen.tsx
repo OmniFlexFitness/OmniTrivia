@@ -26,23 +26,32 @@ import {
   snapshotFit,
   subscribeToMessages,
 } from "../services/broadcastBus";
-import { seatsOf } from "../services/snapshot";
+import { publicAwayIds, seatsOf } from "../services/snapshot";
 import { readThemePreference, useApplyTheme } from "../services/theme";
 import CodeRedBadge from "./CodeRedBadge";
 import AvatarDisplay from "./AvatarDisplay";
 import PrizePodium from "./PrizePodium";
 import BracketView, { MatchupCard, SideTag } from "./BracketView";
 import RoundPlacings from "./RoundPlacings";
+import MatchBoard, { MatchLedger } from "./MatchBoard";
 import { PLACE_MULTIPLIER_TEXT } from "./FreeForAllToggle";
 import {
+  categoryOfMatch,
   freeForAllStandings,
   gameFormat,
   isFreeForAllRound,
+  isMatchCloser,
+  matchCountFor,
+  matchLength,
+  matchNumberOf,
+  matchPlayStandings,
+  matchWinnerId,
+  matchWins,
   placeCounts,
   seriesScore,
   sideOf,
 } from "../services/bracket";
-import { WIN_MULTIPLIER } from "../constants";
+import { MATCH_ROUNDS, WIN_MULTIPLIER } from "../constants";
 import {
   DEFAULT_BROADCAST_SUBTITLE,
   DEFAULT_BROADCAST_TITLE,
@@ -165,6 +174,10 @@ const RoomProgress: React.FC<{
   const progress = snapshot.lanesInPlay
     ? (snapshot.lanesCompleted / snapshot.lanesInPlay) * 100
     : 0;
+  // Players who have gone away: in none of the counts above, and marked as
+  // such here so the room can see the screen is not holding for them.
+  const away = publicAwayIds(snapshot);
+  const awayCount = snapshot.activePlayerIds.filter((id) => away.has(id)).length;
 
   return (
     <div className="w-full cyber-panel p-5">
@@ -203,7 +216,8 @@ const RoomProgress: React.FC<{
         {snapshot.activePlayerIds.map((id) => {
           const player = players.find((p) => p.id === id);
           if (!player) return null;
-          const isIn = answered.has(id) || lockedIn;
+          const isAway = away.has(id) && !answered.has(id);
+          const isIn = !isAway && (answered.has(id) || lockedIn);
 
           return (
             <div
@@ -211,7 +225,7 @@ const RoomProgress: React.FC<{
               className={`relative transition-all duration-300 ${
                 isIn ? "opacity-100 scale-100" : "opacity-30 grayscale scale-95"
               }`}
-              title={player.name}
+              title={isAway ? `${player.name} — away` : player.name}
             >
               <AvatarDisplay
                 avatar={player.avatar}
@@ -224,10 +238,21 @@ const RoomProgress: React.FC<{
                   <Lock size={10} />
                 </span>
               )}
+              {isAway && (
+                <span className="absolute -bottom-1 -right-1 h-5 px-1 rounded-full flex items-center justify-center bg-slate-950 border border-slate-500 text-[9px] font-mono text-slate-300">
+                  zz
+                </span>
+              )}
             </div>
           );
         })}
       </div>
+
+      {awayCount > 0 && (
+        <div className="cyber-hud text-[10px] text-slate-500 mt-3">
+          {awayCount} away — not waited on · answer to jump back in
+        </div>
+      )}
     </div>
   );
 };
@@ -453,10 +478,11 @@ const FREE_FOR_ALL_TERMS = ["Free-for-all", "Round places"];
  * somebody asks. Answering it on the big screen, before the first question,
  * saves the host explaining it over a microphone.
  */
-const RoomRules: React.FC<{ compact?: boolean; freeForAll?: boolean }> = ({
-  compact = false,
-  freeForAll = false,
-}) => {
+const RoomRules: React.FC<{
+  compact?: boolean;
+  freeForAll?: boolean;
+  matchPlay?: boolean;
+}> = ({ compact = false, freeForAll = false, matchPlay = false }) => {
   if (compact && freeForAll) {
     return (
       <div className="flex flex-wrap justify-center gap-x-8 gap-y-2 text-lg text-slate-400">
@@ -541,6 +567,13 @@ const RoomRules: React.FC<{ compact?: boolean; freeForAll?: boolean }> = ({
             <span className="text-neon-green">▸</span> {rule}
           </span>
         ))}
+        {freeForAll && matchPlay && (
+          <span className="text-base">
+            <span className="text-neon-blue">▸</span> Match play: every{" "}
+            {MATCH_ROUNDS} categories are one match, everyone starts it level,
+            and the best score across them wins it
+          </span>
+        )}
       </div>
     </div>
   );
@@ -662,7 +695,10 @@ const StandbyStage: React.FC<{
           ))}
         </div>
 
-        <RoomRules freeForAll={snapshot.freeForAll === true} />
+        <RoomRules
+          freeForAll={snapshot.freeForAll === true}
+          matchPlay={snapshot.matchPlay === true}
+        />
       </>
     ) : (
       <div className="max-w-2xl space-y-5">
@@ -780,6 +816,15 @@ const RoundIntroStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
       {bracketRound && isFreeForAllRound(bracketRound) ? (
         <div className="text-xl font-mono uppercase tracking-[0.25em] text-neon-purple">
           {roundKind(bracketRound.matchups)}
+          {snapshot.matchPlay === true && (
+            <div className="mt-2 text-neon-blue">
+              Match {matchNumberOf(snapshot.roundNumber)} of{" "}
+              {matchCountFor(snapshot.totalRounds)} · category{" "}
+              {categoryOfMatch(snapshot.roundNumber)} of{" "}
+              {matchLength(matchNumberOf(snapshot.roundNumber), snapshot.totalRounds)} ·
+              best score across the match wins it
+            </div>
+          )}
         </div>
       ) : bracketRound ? (
         <MatchupStrip
@@ -1041,9 +1086,12 @@ const QuestionStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
   const lockedIn = snapshot.roomLockedIn;
   const waiting = Math.max(0, snapshot.lanesInPlay - snapshot.lanesCompleted);
   // Everyone still answering is paused, so the room's clock is too.
+  const awayIds = publicAwayIds(snapshot);
   const answering = snapshot.lanes
     .flatMap(seatsOf)
-    .filter((seat) => seat.status === LaneStatus.ANSWERING);
+    .filter(
+      (seat) => seat.status === LaneStatus.ANSWERING && !awayIds.has(seat.playerId),
+    );
   const paused = answering.length > 0 && answering.every((seat) => seat.timerPaused);
 
   return (
@@ -1168,10 +1216,15 @@ const StandingsList: React.FC<{
    * redemption score, which a free-for-all has no table to play for.
    */
   freeForAllRounds?: BracketRound[];
-}> = ({ players, showRoundScore, freeForAllRounds }) => {
+  /** Those rounds were match play: ranks on matches won, and says how many. */
+  matchPlay?: boolean;
+}> = ({ players, showRoundScore, freeForAllRounds, matchPlay = false }) => {
   const places = freeForAllRounds ? placeCounts(freeForAllRounds) : null;
+  const wins = freeForAllRounds && matchPlay ? matchWins(freeForAllRounds) : null;
   const sorted = freeForAllRounds
-    ? freeForAllStandings(players, freeForAllRounds)
+    ? matchPlay
+      ? matchPlayStandings(players, freeForAllRounds)
+      : freeForAllStandings(players, freeForAllRounds)
     : [...players].sort((a, b) =>
         showRoundScore ? b.roundScore - a.roundScore : b.score - a.score,
       );
@@ -1222,7 +1275,13 @@ const StandingsList: React.FC<{
                 </span>
               )}
             </div>
-            {places ? (
+            {wins ? (
+              <div className="text-xs font-mono uppercase tracking-widest text-neon-blue">
+                {wins.get(player.id) ?? 0} match
+                {(wins.get(player.id) ?? 0) === 1 ? "" : "es"} won
+                <span className="text-neon-purple"> · {placesLine(places?.get(player.id))}</span>
+              </div>
+            ) : places ? (
               <div className="text-xs font-mono uppercase tracking-widest text-neon-purple">
                 {placesLine(places.get(player.id))}
               </div>
@@ -1259,13 +1318,35 @@ const RoundEndStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
 }) => {
   const round = snapshot.bracket[snapshot.roundNumber - 1];
   const freeForAll = isFreeForAllRound(round);
+  // Match play: the round belongs to a match, and may have just decided it.
+  const inMatches = freeForAll && snapshot.matchPlay === true;
+  const matchNumber = matchNumberOf(snapshot.roundNumber);
+  const matchOver = inMatches && isMatchCloser(snapshot.roundNumber, snapshot.totalRounds);
+  const matchWinner = matchOver
+    ? snapshot.players.find(
+        (p) => p.id === matchWinnerId(snapshot.bracket, matchNumber, snapshot.totalRounds),
+      )
+    : undefined;
 
   return (
     <div className="flex-1 flex flex-col gap-6 min-h-0 overflow-y-auto custom-scrollbar">
       <div className="text-center">
         <h1 className="text-6xl font-black text-white neon-text neon-room">
-          ROUND {snapshot.roundNumber} COMPLETE
+          {matchOver
+            ? matchWinner
+              ? `MATCH ${matchNumber} GOES TO ${matchWinner.name.toUpperCase()}`
+              : `MATCH ${matchNumber} COMPLETE`
+            : `ROUND ${snapshot.roundNumber} COMPLETE`}
         </h1>
+        {inMatches && (
+          <div className="text-lg font-mono uppercase tracking-[0.25em] text-neon-blue mt-3">
+            {matchOver
+              ? snapshot.roundNumber < snapshot.totalRounds
+                ? `Match ${matchNumber + 1} of ${matchCountFor(snapshot.totalRounds)} is next — everyone starts level`
+                : "That was the last match"
+              : `Match ${matchNumber} · category ${categoryOfMatch(snapshot.roundNumber)} of ${matchLength(matchNumber, snapshot.totalRounds)} played`}
+          </div>
+        )}
         {roundKind(round?.matchups) && (
           <div className="text-lg font-mono uppercase tracking-[0.25em] text-cyan-300 mt-3">
             {roundKind(round?.matchups)}
@@ -1277,6 +1358,26 @@ const RoundEndStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
           </div>
         )}
       </div>
+
+      {/* The match first: in match play it is the race the room is watching,
+          and the round's own leaderboard is one leg of it. */}
+      {inMatches && (
+        <div className="w-full max-w-5xl mx-auto">
+          <div className="text-center text-xs font-mono uppercase tracking-[0.3em] text-slate-500 mb-3">
+            {matchOver
+              ? `Match ${matchNumber} — final`
+              : `Match ${matchNumber} so far — the best score across its ${matchLength(matchNumber, snapshot.totalRounds)} categories wins it`}
+          </div>
+          <MatchBoard
+            rounds={snapshot.bracket}
+            matchNumber={matchNumber}
+            totalRounds={snapshot.totalRounds}
+            players={snapshot.players}
+            size="room"
+            limit={10}
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div>
@@ -1301,6 +1402,19 @@ const RoundEndStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
           )}
         </div>
 
+        {inMatches ? (
+          <div>
+            <div className="text-center text-xs font-mono uppercase tracking-[0.3em] text-slate-500 mb-3">
+              The night so far — most matches won takes it
+            </div>
+            <MatchLedger
+              rounds={snapshot.bracket}
+              totalRounds={snapshot.totalRounds}
+              players={snapshot.players}
+              size="room"
+            />
+          </div>
+        ) : (
         <div>
           <div className="text-center text-xs font-mono uppercase tracking-[0.3em] text-slate-500 mb-3">
             {freeForAll
@@ -1319,6 +1433,7 @@ const RoundEndStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
             freeForAllRounds={freeForAll ? snapshot.bracket : undefined}
           />
         </div>
+        )}
       </div>
 
       {snapshot.roundReview && snapshot.roundReview.length > 0 && (
@@ -1363,6 +1478,10 @@ const GameOverStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
 }) => {
   const champion = snapshot.players.find((p) => p.id === snapshot.championId);
   const format = gameFormat(snapshot);
+  const inMatches = format === "freeForAll" && snapshot.matchPlay === true;
+  const championMatches = inMatches
+    ? (matchWins(snapshot.bracket).get(snapshot.championId ?? "") ?? 0)
+    : 0;
 
   return (
     <div className="flex-1 flex flex-col gap-6 min-h-0 overflow-y-auto custom-scrollbar">
@@ -1384,7 +1503,9 @@ const GameOverStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
                 {champion.name}
               </div>
               <div className="text-3xl font-mono text-neon-pink">
-                {champion.score} pts
+                {inMatches
+                  ? `${championMatches} match${championMatches === 1 ? "" : "es"} won · ${champion.score} pts`
+                  : `${champion.score} pts`}
               </div>
             </div>
           </>
@@ -1400,10 +1521,20 @@ const GameOverStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
         bracket={snapshot.bracket}
         championId={snapshot.championId}
         format={format}
+        matchPlay={inMatches}
         size="room"
         hideChampion={Boolean(champion)}
         className="w-full max-w-4xl mx-auto"
       />
+
+      {inMatches && (
+        <div className="w-full max-w-4xl mx-auto">
+          <div className="text-xs font-mono uppercase tracking-[0.3em] text-slate-500 mb-3">
+            Every match
+          </div>
+          <MatchLedger rounds={snapshot.bracket} players={snapshot.players} size="room" />
+        </div>
+      )}
 
       <LikedStrip snapshot={snapshot} />
 
@@ -1420,6 +1551,7 @@ const GameOverStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
             players={snapshot.players}
             showRoundScore={false}
             freeForAllRounds={format === "freeForAll" ? snapshot.bracket : undefined}
+            matchPlay={inMatches}
           />
         </div>
         {snapshot.bracket.length > 0 && (

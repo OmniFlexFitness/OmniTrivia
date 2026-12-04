@@ -1004,6 +1004,7 @@ const start: GameState = {
   losersBracket: false,
   roundRobin: false,
   freeForAll: false,
+  matchPlay: false,
   qualifyingRounds: 0,
   botsEnabled: false,
   hostAnsweringEnabled: true,

@@ -17,9 +17,15 @@ import CodeRedBadge from "./CodeRedBadge";
 import { readSeat } from "../services/seat";
 import { SideTag } from "./BracketView";
 import {
+  categoryOfMatch,
   freeForAllStandings,
   gameFormat,
   isFreeForAllRound,
+  matchCountFor,
+  matchLength,
+  matchNumberOf,
+  matchPlayStandings,
+  matchWins,
   matchupById,
   placeCounts,
   seriesScore,
@@ -27,6 +33,7 @@ import {
   winBonusFor,
 } from "../services/bracket";
 import RoundPlacings, { PLACE_STYLES } from "./RoundPlacings";
+import MatchBoard, { MatchLedger } from "./MatchBoard";
 import { PLACE_MULTIPLIER_TEXT } from "./FreeForAllToggle";
 import { PLACE_MULTIPLIERS } from "../constants";
 import { WIN_MULTIPLIER } from "../constants";
@@ -380,6 +387,16 @@ const RoundIntro: React.FC<{
         the last question counts double. You find out how you did when your
         {freeForAll ? " round" : " match"} is over.
       </p>
+
+      {freeForAll && snapshot.matchPlay === true && (
+        <p className="cyber-hud text-[11px] text-neon-blue text-center max-w-sm">
+          Match {matchNumberOf(snapshot.roundNumber)} of{" "}
+          {matchCountFor(snapshot.totalRounds)} · category{" "}
+          {categoryOfMatch(snapshot.roundNumber)} of{" "}
+          {matchLength(matchNumberOf(snapshot.roundNumber), snapshot.totalRounds)} —
+          the best score across the match wins it
+        </p>
+      )}
 
       {announced && children}
     </div>
@@ -1204,11 +1221,17 @@ const PlayerScreen: React.FC = () => {
         <div className="text-center py-12">
           <Hourglass className="mx-auto mb-4 text-neon-yellow" size={40} />
           <div className="text-2xl font-black text-white mb-2">
-            {me.entering ? "You're in from the next round" : "Waiting for the host"}
+            {me.entering
+              ? snapshot.matchPlay === true
+                ? "You're in from the next match"
+                : "You're in from the next round"
+              : "Waiting for the host"}
           </div>
           <p className="text-slate-400 max-w-sm mx-auto">
             {me.entering
-              ? "The host has dealt you in. Hang on for this round to finish — you are in the draw for the next one."
+              ? snapshot.matchPlay === true
+                ? "The host has dealt you in. The same players stay in for a whole match, so you start with everyone else when the next match does."
+                : "The host has dealt you in. Hang on for this round to finish — you are in the draw for the next one."
               : "The game had already started, so the host has to let you in. They can see you're here — sit tight. Your score starts from the round you're dealt into."}
           </p>
           {rejoinCode && (
@@ -1229,6 +1252,13 @@ const PlayerScreen: React.FC = () => {
     // on its own tiebreaks and shows round places in place of redemption.
     const format = gameFormat(snapshot);
     const places = format === "freeForAll" ? placeCounts(snapshot.bracket ?? []) : null;
+    // Match play: the night is decided on matches won, and between rounds
+    // the match is the race worth showing.
+    const inMatches = format === "freeForAll" && snapshot.matchPlay === true;
+    const nightOver = snapshot.phase === GamePhase.GAME_OVER;
+    const matchesWon = inMatches
+      ? matchWins(snapshot.bracket ?? [], nightOver ? undefined : snapshot.totalRounds)
+      : null;
 
     switch (snapshot.phase) {
       case GamePhase.LOBBY:
@@ -1266,6 +1296,21 @@ const PlayerScreen: React.FC = () => {
       case GamePhase.PLAYING:
         return (
           <>
+            {/* Marked away: two questions ran out on the clock, or the host
+                marked them. Said plainly, with the way back, because their
+                seat is still live and their clock is still running. */}
+            {me?.inactive && seat && seat.status !== LaneStatus.DONE && (
+              <div
+                role="status"
+                className="mb-3 rounded-xl border border-amber-400/60 bg-amber-400/10 px-4 py-3 text-center"
+              >
+                <div className="font-black text-amber-200">You're marked away</div>
+                <p className="text-xs text-amber-100/80 mt-1">
+                  The room has stopped waiting on you. Answer a question — or
+                  tap NEXT — and you are straight back in.
+                </p>
+              </div>
+            )}
             {roundBody()}
             {likeStrip}
           </>
@@ -1291,8 +1336,36 @@ const PlayerScreen: React.FC = () => {
                 bracket={snapshot.bracket ?? []}
                 championId={snapshot.championId}
                 format={format}
+                matchPlay={inMatches}
                 className="my-4"
               />
+            )}
+
+            {/* Match play's moment: where the match stands, or who took it. */}
+            {inMatches && snapshot.phase === GamePhase.ROUND_END && (
+              <div className="py-2">
+                <MatchBoard
+                  rounds={snapshot.bracket ?? []}
+                  matchNumber={matchNumberOf(snapshot.roundNumber)}
+                  totalRounds={snapshot.totalRounds}
+                  players={snapshot.players}
+                  size="phone"
+                  limit={5}
+                  meId={currentPlayerId}
+                />
+              </div>
+            )}
+            {inMatches && nightOver && (
+              <div className="py-2">
+                <div className="cyber-hud text-[11px] text-slate-500 mb-2 text-center">
+                  Every match
+                </div>
+                <MatchLedger
+                  rounds={snapshot.bracket ?? []}
+                  players={snapshot.players}
+                  size="phone"
+                />
+              </div>
             )}
 
             {/* The free-for-all's moment: who took the round. */}
@@ -1326,12 +1399,18 @@ const PlayerScreen: React.FC = () => {
             <div className="space-y-2 py-6">
               {format === "freeForAll" && (
                 <div className="cyber-hud text-[11px] text-slate-500 text-center">
-                  Standings
+                  {inMatches ? "The night — most matches won, then total" : "Standings"}
                 </div>
               )}
-              {(format === "freeForAll"
-                ? freeForAllStandings(snapshot.players, snapshot.bracket ?? [])
-                : [...snapshot.players].sort((a, b) => b.score - a.score)
+              {(inMatches
+                ? matchPlayStandings(
+                    snapshot.players,
+                    snapshot.bracket ?? [],
+                    nightOver ? undefined : snapshot.totalRounds,
+                  )
+                : format === "freeForAll"
+                  ? freeForAllStandings(snapshot.players, snapshot.bracket ?? [])
+                  : [...snapshot.players].sort((a, b) => b.score - a.score)
               ).map((player, index) => (
                   <div
                     key={player.id}
@@ -1360,6 +1439,12 @@ const PlayerScreen: React.FC = () => {
                       <div className="truncate font-bold text-white">
                         {player.name}
                       </div>
+                      {matchesWon && (
+                        <div className="font-mono text-[10px] uppercase tracking-widest text-neon-blue">
+                          {matchesWon.get(player.id) ?? 0} match
+                          {(matchesWon.get(player.id) ?? 0) === 1 ? "" : "es"} won
+                        </div>
+                      )}
                       {places ? (
                         <div className="font-mono text-[10px] uppercase tracking-widest text-neon-purple">
                           {(places.get(player.id) ?? [])
