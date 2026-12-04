@@ -21,8 +21,13 @@ const FreeForAllToggle: React.FC<{
   onChange: (enabled: boolean) => void;
   /** Rounds loaded, when there are some — the length of the night. */
   rounds?: number;
+  /**
+   * Match play is on under it: the night goes to matches won, not to the
+   * highest total, so the lines here must not promise the total.
+   */
+  matchPlay?: boolean;
   disabled?: boolean;
-}> = ({ enabled, onChange, rounds, disabled = false }) => (
+}> = ({ enabled, onChange, rounds, matchPlay = false, disabled = false }) => (
   <div>
     <button
       type="button"
@@ -46,7 +51,11 @@ const FreeForAllToggle: React.FC<{
         </span>
         <span className="block text-xs text-slate-500">
           {enabled
-            ? `No matchups — everyone plays against the whole room. After every round the leaderboard goes up, and that round's 1st, 2nd and 3rd count ${PLACE_MULTIPLIER_TEXT}. Highest total after the last round wins.`
+            ? `No matchups — everyone plays against the whole room. After every round the leaderboard goes up, and that round's 1st, 2nd and 3rd count ${PLACE_MULTIPLIER_TEXT}. ${
+                matchPlay
+                  ? "With match play on, the night goes to the most matches won."
+                  : "Highest total after the last round wins."
+              }`
             : "Off — players are paired off each round. Switch on to have everyone play against everyone at once, Kahoot style."}
         </span>
       </span>
@@ -66,8 +75,12 @@ const FreeForAllToggle: React.FC<{
     {enabled && (
       <p className="text-xs mt-2 text-slate-500">
         {rounds !== undefined
-          ? `${rounds} round${rounds === 1 ? "" : "s"} loaded — the game runs all of them and the highest total wins. END GAME stops it early on the totals so far.`
-          : "The night lasts exactly the number of rounds set above. Nobody goes out, and anyone who joins late plays from the next round."}
+          ? `${rounds} round${rounds === 1 ? "" : "s"} loaded — the game runs all of them${
+              matchPlay ? "" : " and the highest total wins"
+            }. END GAME stops it early on ${matchPlay ? "what has been played" : "the totals so far"}.`
+          : `The night lasts exactly the number of rounds set above. Nobody goes out${
+              matchPlay ? "." : ", and anyone who joins late plays from the next round."
+            }`}
       </p>
     )}
   </div>

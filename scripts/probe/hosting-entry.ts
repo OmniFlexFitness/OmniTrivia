@@ -19,6 +19,19 @@ import {
   isRoundRobinGame,
   isFreeForAllGame,
   freeForAllStandings,
+  fieldIsHeldFor,
+  categoryOfMatch,
+  isMatchCloser,
+  isMatchOpener,
+  matchCountFor,
+  matchIsDecided,
+  matchLength,
+  matchNumberOf,
+  matchPlayStandings,
+  matchTable,
+  matchWinnerId,
+  matchWins,
+  matchesPlayed,
   formatOfRounds,
   gameFormat,
   openingOptions,
@@ -1876,6 +1889,330 @@ const playFreeForAll = (
       gameFormat({}) === "bracket" &&
       formatOfRounds([firstRound]) === "freeForAll" &&
       sideOf(firstRound.matchups[0]) === "freeForAll",
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 3e. Match play: three categories to a match, most matches wins the night
+ * ------------------------------------------------------------------ */
+
+{
+  /**
+   * A settled free-for-all round written out by hand, in the order given —
+   * which is the order it was drawn in. The places and bonuses come from
+   * `expectedPlaces`, worked out independently of the app, so a match score
+   * below is checked against arithmetic the app did not do.
+   */
+  const settled = (roundNumber: number, points: [string, number][]): BracketRound => {
+    const paid = expectedPlaces(new Map(points));
+    return {
+      roundNumber,
+      resolved: true,
+      matchups: points.map(([id, score], index) => ({
+        id: `r${roundNumber}-ffa${index + 1}`,
+        roundNumber,
+        bracket: "freeForAll",
+        playerAId: id,
+        playerBId: null,
+        winnerId: id,
+        scoreA: score,
+        scoreB: null,
+        tiebreak: null,
+        ...(paid.get(id) ? { place: paid.get(id)!.place, winBonus: paid.get(id)!.bonus } : {}),
+      })),
+    } as BracketRound;
+  };
+  /** What a set of rounds is worth to one player: points answered and bonuses. */
+  const worth = (rounds: BracketRound[], id: string): number =>
+    rounds
+      .flatMap((round) => round.matchups)
+      .filter((seat) => seat.playerAId === id)
+      .reduce((sum, seat) => sum + (seat.scoreA ?? 0) + (seat.winBonus ?? 0), 0);
+  /** The room as the end of the night has it: every total paid up. */
+  const totalled = (count: number, rounds: BracketRound[]): Player[] =>
+    makePlayers(count).map((p) => ({ ...p, score: worth(rounds, p.id) }));
+
+  check(
+    "rounds 1–3 are match one, 4–6 match two, and so on",
+    [1, 2, 3, 4, 5, 6, 7].map(matchNumberOf).join() === "1,1,1,2,2,2,3" &&
+      [1, 2, 3, 4, 5, 6, 7].map(categoryOfMatch).join() === "1,2,3,1,2,3,1" &&
+      [1, 2, 3, 4, 5, 6, 7].filter(isMatchOpener).join() === "1,4,7",
+  );
+  check(
+    "a game of 6 rounds is 2 matches; 7 or 8 end on a shorter third match rather than dropping rounds",
+    matchCountFor(6) === 2 &&
+      matchCountFor(7) === 3 &&
+      matchCountFor(8) === 3 &&
+      matchCountFor(0) === 0 &&
+      matchLength(3, 7) === 1 &&
+      matchLength(3, 8) === 2 &&
+      matchLength(1, 2) === 2 &&
+      isMatchCloser(3, 7) &&
+      isMatchCloser(6, 7) &&
+      isMatchCloser(7, 7) &&
+      isMatchCloser(8, 8) &&
+      !isMatchCloser(7, 8) &&
+      !isMatchCloser(7, 9),
+  );
+
+  // One match, three categories, a different winner of each.
+  const r1 = settled(1, [["p1", 300], ["p2", 200], ["p3", 100]]);
+  const r2 = settled(2, [["p1", 100], ["p2", 300], ["p3", 200]]);
+  const r3 = settled(3, [["p1", 200], ["p2", 100], ["p3", 400]]);
+  const matchOne = [r1, r2, r3];
+  const table = matchTable(matchOne, 1);
+  check(
+    "a match score is every category's points and placement bonuses, added up",
+    table.every((row) => row.score === worth(matchOne, row.playerId)) &&
+      table.find((row) => row.playerId === "p3")?.score === 110 + 250 + 600 &&
+      table.find((row) => row.playerId === "p1")?.score === 450 + 110 + 250,
+    table.map((row) => `${row.playerId}:${row.score}`).join(" "),
+  );
+  check(
+    "the table says what each category was worth, in the order played",
+    table.find((row) => row.playerId === "p3")?.categories.join() === "110,250,600",
+    table.find((row) => row.playerId === "p3")?.categories.join(),
+  );
+  check(
+    "the highest score across the three categories wins the match",
+    matchWinnerId(matchOne, 1, 6) === "p3" && table[0].playerId === "p3",
+  );
+  check(
+    "level on score, places and points, the match's own draw order decides — never a coin",
+    table.map((row) => row.playerId).join() === "p3,p1,p2" &&
+      table[1].score === table[2].score,
+    table.map((row) => `${row.playerId}:${row.score}`).join(" "),
+  );
+
+  check(
+    "a match is not decided, and has no winner, until its last category is in",
+    !matchIsDecided([r1, r2], 1, 6) &&
+      matchWinnerId([r1, r2], 1, 6) === null &&
+      matchWins([r1, r2], 6).size === 0 &&
+      matchIsDecided(matchOne, 1, 6),
+  );
+  check(
+    "a match the host ends early stands on the categories it got",
+    matchIsDecided([r1, r2], 1) &&
+      matchWinnerId([r1, r2], 1) === matchTable([r1, r2], 1)[0].playerId &&
+      matchWinnerId([r1, r2], 1) === "p2",
+    `${matchWinnerId([r1, r2], 1)}`,
+  );
+
+  // Everybody starts the next match level.
+  const r4 = settled(4, [["p3", 0], ["p1", 100], ["p2", 0]]);
+  const second = matchTable([...matchOne, r4], 2);
+  check(
+    "a new match starts level — nothing from the one before is carried into it",
+    second.find((row) => row.playerId === "p1")?.score === 150 &&
+      second.filter((row) => row.playerId !== "p1").every((row) => row.score === 0) &&
+      matchTable([...matchOne, r4], 1).map((row) => row.score).join() ===
+        table.map((row) => row.score).join() &&
+      matchesPlayed([...matchOne, r4]).join() === "1,2",
+    second.map((row) => `${row.playerId}:${row.score}`).join(" "),
+  );
+
+  // A tie on score is split on places before anything else.
+  const tieA = settled(1, [["p2", 0], ["p1", 200], ["p3", 100]]);
+  const tieB = settled(2, [["p2", 240], ["p1", 0], ["p3", 400]]);
+  const tieTable = matchTable([tieA, tieB], 1);
+  check(
+    "level on match score, more 1sts in the match ranks higher — whatever the draw order",
+    tieTable.find((row) => row.playerId === "p1")?.score === 300 &&
+      tieTable.find((row) => row.playerId === "p2")?.score === 300 &&
+      tieTable.findIndex((row) => row.playerId === "p1") <
+        tieTable.findIndex((row) => row.playerId === "p2"),
+    tieTable.map((row) => `${row.playerId}:${row.score}[${row.places.join("/")}]`).join(" "),
+  );
+
+  // Nobody answering is nobody winning.
+  const dead = [1, 2, 3].map((n) => settled(n, [["p1", 0], ["p2", 0], ["p3", 0]]));
+  check(
+    "a match nobody scored in has no winner and counts for nobody",
+    matchIsDecided(dead, 1, 3) && matchWinnerId(dead, 1, 3) === null && matchWins(dead).size === 0,
+  );
+
+  // Three matches. p3 runs away with the first; p1 edges the other two. The
+  // night's biggest total is p3's, and the night is p1's.
+  const nine = [
+    settled(1, [["p1", 100], ["p2", 100], ["p3", 900]]),
+    settled(2, [["p1", 100], ["p2", 100], ["p3", 900]]),
+    settled(3, [["p1", 100], ["p2", 100], ["p3", 900]]),
+    settled(4, [["p1", 300], ["p2", 200], ["p3", 100]]),
+    settled(5, [["p1", 300], ["p2", 200], ["p3", 100]]),
+    settled(6, [["p1", 300], ["p2", 200], ["p3", 100]]),
+    settled(7, [["p1", 300], ["p2", 100], ["p3", 200]]),
+    settled(8, [["p1", 300], ["p2", 100], ["p3", 200]]),
+    settled(9, [["p1", 300], ["p2", 100], ["p3", 200]]),
+  ];
+  const room = totalled(3, nine);
+  const wins = matchWins(nine, 9);
+  check(
+    "matches are counted one win each, to whoever topped each",
+    wins.get("p1") === 2 && wins.get("p3") === 1 && !wins.has("p2"),
+    [...wins].map(([id, n]) => `${id}:${n}`).join(" "),
+  );
+  check(
+    "the night goes to the most matches won, not the biggest total",
+    room.find((p) => p.id === "p3")!.score > room.find((p) => p.id === "p1")!.score &&
+      championAtEnd(room, nine, "freeForAll", { matchPlay: true }) === "p1" &&
+      championAtEnd(room, nine, "freeForAll") === "p3",
+    room.map((p) => `${p.id}:${p.score}`).join(" "),
+  );
+  const places = podium(room, nine, "p1", "freeForAll", { matchPlay: true });
+  check(
+    "1st, 2nd and 3rd follow matches won, then the totals",
+    places.championId === "p1" && places.runnerUpId === "p3" && places.redemptionId === "p2" &&
+      matchPlayStandings(room, nine).map((p) => p.id).join() === "p1,p3,p2",
+    `${places.championId},${places.runnerUpId},${places.redemptionId}`,
+  );
+
+  // One match each: the totals split it.
+  const six = nine.slice(0, 6);
+  const sixRoom = totalled(3, six);
+  check(
+    "level on matches won, the higher total takes the night",
+    matchWins(six, 6).get("p1") === 1 &&
+      matchWins(six, 6).get("p3") === 1 &&
+      championAtEnd(sixRoom, six, "freeForAll", { matchPlay: true }) === "p3",
+  );
+
+  // Ended mid-match: the unfinished match counts on what was played of it.
+  const cutShort = nine.slice(0, 5);
+  check(
+    "END GAME part-way through a match counts that match on the categories played",
+    matchWins(cutShort).get("p1") === 1 &&
+      matchWins(cutShort).get("p3") === 1 &&
+      matchWins(cutShort, 9).get("p1") === undefined,
+  );
+
+  // Seven rounds: the seventh is a match of one category.
+  const seven = nine.slice(0, 7);
+  check(
+    "a leftover round is a short last match, decided the moment it is played",
+    matchIsDecided(seven, 3, 7) &&
+      matchWinnerId(seven, 3, 7) === "p1" &&
+      !matchIsDecided(seven, 3, 9),
+  );
+
+  /* --- the same pool for the whole match --- */
+
+  check(
+    "the field is open on a match's first round and held for the rest of it",
+    [1, 4, 7].every((n) => !fieldIsHeldFor({ freeForAll: true, matchPlay: true }, n)) &&
+      [2, 3, 5, 6, 8, 9].every((n) => fieldIsHeldFor({ freeForAll: true, matchPlay: true }, n)),
+  );
+  check(
+    "without match play — or without a free-for-all under it — nothing is held",
+    [1, 2, 3, 4].every(
+      (n) =>
+        !fieldIsHeldFor({ freeForAll: true, matchPlay: false }, n) &&
+        !fieldIsHeldFor({ freeForAll: false, matchPlay: true }, n) &&
+        !fieldIsHeldFor({}, n),
+    ),
+  );
+
+  const four = makePlayers(4);
+  const late: Player = { ...makePlayers(5)[4], id: "late", name: "Late", benched: true };
+  const openRound = (roundNumber: number): BracketRound => {
+    const fresh = buildFirstRound(four, { freeForAll: true });
+    return {
+      ...fresh,
+      roundNumber,
+      matchups: fresh.matchups.map((m, i) => ({ ...m, id: `r${roundNumber}-ffa${i + 1}`, roundNumber })),
+    };
+  };
+  /** A match-play game stopped at a given moment, with the rounds before it settled. */
+  const at = (phase: GamePhase, currentRound: number, totalRounds = 6): GameState => {
+    const done = Array.from({ length: currentRound - 1 }, (_, i) =>
+      settled(i + 1, four.map((p, seat) => [p.id, (seat + 1) * 100] as [string, number])),
+    );
+    const current =
+      phase === GamePhase.ROUND_END
+        ? [settled(currentRound, four.map((p, seat) => [p.id, (seat + 1) * 100] as [string, number])), openRound(currentRound + 1)]
+        : [openRound(currentRound)];
+    return {
+      phase,
+      currentRound,
+      totalRounds,
+      players: [...four, late],
+      bracket: [...done, ...current],
+      losersBracket: false,
+      qualifyingRounds: 0,
+      roundRobin: false,
+      freeForAll: true,
+      matchPlay: true,
+    } as unknown as GameState;
+  };
+  const lateIn = (state: GameState) => state.players.find((p) => p.id === "late")!;
+  const seatedIn = (state: GameState, roundIndex: number) =>
+    activePlayerIds(state.bracket[roundIndex]).includes("late");
+
+  const midWheel = admit(at(GamePhase.CATEGORY_SELECT, 2), "late");
+  check(
+    "dealt in on the wheel of a match's second category, a latecomer waits for the next match",
+    midWheel.reason === null &&
+      lateIn(midWheel.state).entering === true &&
+      lateIn(midWheel.state).benched === true &&
+      !seatedIn(midWheel.state, 1),
+  );
+  const midRound = admit(at(GamePhase.PLAYING, 1), "late");
+  check(
+    "dealt in during a match's first category, they still wait — category two is the same pool",
+    midRound.reason === null && lateIn(midRound.state).entering === true,
+  );
+  const betweenCategories = admit(at(GamePhase.ROUND_END, 1), "late");
+  check(
+    "dealt in between a match's categories, they are not put into the draw on the screen",
+    betweenCategories.reason === null &&
+      lateIn(betweenCategories.state).entering === true &&
+      !seatedIn(betweenCategories.state, 1),
+  );
+  const newMatchWheel = admit(at(GamePhase.CATEGORY_SELECT, 4), "late");
+  check(
+    "dealt in on the wheel that opens a match, they are seated in it there and then",
+    newMatchWheel.reason === null &&
+      lateIn(newMatchWheel.state).benched === false &&
+      seatedIn(newMatchWheel.state, 3),
+  );
+  const betweenMatches = admit(at(GamePhase.ROUND_END, 3), "late");
+  check(
+    "dealt in between matches, they go straight into the next match's first draw",
+    betweenMatches.reason === null &&
+      lateIn(betweenMatches.state).benched === false &&
+      seatedIn(betweenMatches.state, 3),
+  );
+  const lastMatch = admit(at(GamePhase.CATEGORY_SELECT, 5), "late");
+  check(
+    "in the last match there is no next one to wait for — the host is told so, and nothing changes",
+    lastMatch.reason !== null &&
+      lastMatch.reason.includes("last match") &&
+      lateIn(lastMatch.state).entering !== true,
+    lastMatch.reason ?? "",
+  );
+  // The last match's final category: the round "after" it would open a match
+  // that is never played, so there is still nothing to deal them into.
+  const lastCategory = admit(at(GamePhase.PLAYING, 6), "late");
+  const lastOfThree = admit(at(GamePhase.PLAYING, 3, 3), "late");
+  check(
+    "nor during the last match's final category — the answer is no, not a seat in a draw nobody makes",
+    lastCategory.reason !== null &&
+      lateIn(lastCategory.state).entering !== true &&
+      lastOfThree.reason !== null &&
+      lateIn(lastOfThree.state).entering !== true &&
+      admit(at(GamePhase.PLAYING, 4), "late").reason !== null &&
+      admit(at(GamePhase.PLAYING, 5), "late").reason !== null,
+    lastCategory.reason ?? "accepted",
+  );
+  const closingCategory = admit(at(GamePhase.PLAYING, 3), "late");
+  check(
+    "during a match's final category with another match to come, they are in from that match",
+    closingCategory.reason === null && lateIn(closingCategory.state).entering === true,
+  );
+  const plain = admit({ ...at(GamePhase.CATEGORY_SELECT, 2), matchPlay: false } as GameState, "late");
+  check(
+    "with match play off, the same wheel seats them at once, as a free-for-all always did",
+    plain.reason === null && lateIn(plain.state).benched === false && seatedIn(plain.state, 1),
   );
 }
 

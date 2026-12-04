@@ -6,6 +6,7 @@ import {
   StandingLike,
   formatOfRounds,
   matchRecords,
+  matchWins,
   placeCounts,
   podium,
 } from "../services/bracket";
@@ -70,6 +71,8 @@ const PrizePodium: React.FC<{
    * which cannot tell for a game ended before a round was played.
    */
   format?: GameFormat;
+  /** A free-for-all played as match play: places go on matches won. */
+  matchPlay?: boolean;
   size?: PodiumSize;
   /** Leave the champion out, for a screen that already headlines them. */
   hideChampion?: boolean;
@@ -79,6 +82,7 @@ const PrizePodium: React.FC<{
   bracket,
   championId,
   format: formatSetting,
+  matchPlay = false,
   size = "phone",
   hideChampion = false,
   className = "",
@@ -89,13 +93,19 @@ const PrizePodium: React.FC<{
   // robin, rounds won in a free-for-all.
   const format = formatSetting ?? formatOfRounds(bracket);
   const onTotals = format !== "bracket";
-  const places = podium(players, bracket, championId, format);
+  const byMatches = format === "freeForAll" && matchPlay;
+  const places = podium(players, bracket, championId, format, { matchPlay: byMatches });
+  const matchesWon = byMatches ? matchWins(bracket) : null;
   const records = format === "roundRobin" ? matchRecords(bracket) : null;
   const roundWins = format === "freeForAll" ? placeCounts(bracket) : null;
   const recordOf = (player: PodiumPlayer): string | null => {
     if (records) {
       const record = records.get(player.id);
       return `${player.score} pts · ${record?.wins ?? 0}–${record?.losses ?? 0}`;
+    }
+    if (matchesWon) {
+      const won = matchesWon.get(player.id) ?? 0;
+      return `${won} match${won === 1 ? "" : "es"} won · ${player.score} pts`;
     }
     if (roundWins) {
       const won = roundWins.get(player.id)?.[0] ?? 0;

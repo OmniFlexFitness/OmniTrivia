@@ -158,6 +158,17 @@ export interface Player {
    * round; a deal-in between rounds lands straight in the draw.
    */
   entering?: boolean;
+  /**
+   * Away: this player has stopped answering — INACTIVE_AFTER_MISSES questions
+   * in a row ran out on their clock, or the host marked them from the desk.
+   * They keep their seat, their score and their place in the draw, and their
+   * own clock keeps running, but nothing in the room waits on them: not the
+   * big screen, not the "still answering" counts, not the end of the round.
+   * Any answer or tap from their phone clears it (see `services/lanes.ts`).
+   */
+  inactive?: boolean;
+  /** Questions in a row that ran out unanswered. Reset by any answer. */
+  missedInRow?: number;
 }
 
 /**
@@ -522,6 +533,15 @@ export interface GameState {
    */
   freeForAll: boolean;
   /**
+   * Match play, on top of a free-for-all: the rounds are played in matches of
+   * MATCH_ROUNDS categories, everybody starts each match level, the best
+   * score across a match's categories wins it, and the night goes to whoever
+   * won the most matches. The field is held for the length of a match —
+   * somebody dealt in part-way through one enters at the next. Means nothing
+   * without `freeForAll`. Fixed once the first round is drawn.
+   */
+  matchPlay: boolean;
+  /**
    * Rounds played before the bracket: nobody is knocked out, beating your
    * opponent is worth WIN_MULTIPLIER times the round's points, and the totals
    * they build seed the bracket. Zero is the old game — elimination from
@@ -629,6 +649,8 @@ export interface PublicPlayer {
   benched?: boolean;
   /** Dealt in by the host mid-round; in from the next draw. */
   entering?: boolean;
+  /** Away: has stopped answering, and the room is not waiting on them. */
+  inactive?: boolean;
 }
 
 /**
@@ -818,6 +840,12 @@ export interface BroadcastSnapshot {
    * build from before it sends none, and that means off.
    */
   freeForAll?: boolean;
+  /**
+   * Match play: a free-for-all played in matches of MATCH_ROUNDS categories,
+   * best score across a match wins it. Optional for the same reason — a host
+   * on a build from before it sends none, and that means off.
+   */
+  matchPlay?: boolean;
   /** Bots may sit in this game — for the remote's switch. */
   botsEnabled: boolean;
   /**
@@ -859,7 +887,11 @@ export interface BroadcastSnapshot {
   revealSecondsLeft: number;
   autoAdvance: boolean;
 
-  /** How many matches are through the room's question, out of how many. */
+  /**
+   * How many matches are through the room's question, out of how many. A
+   * match whose every player is away is in neither number: the room is not
+   * waiting on it.
+   */
   lanesCompleted: number;
   lanesInPlay: number;
   /** Every match, so both the desk and the room can see the field. */
@@ -904,9 +936,12 @@ export type RemoteCommand =
   | { kind: "set-qualifying-rounds"; rounds: number }
   | { kind: "set-round-robin"; enabled: boolean }
   | { kind: "set-free-for-all"; enabled: boolean }
+  | { kind: "set-match-play"; enabled: boolean }
   | { kind: "set-bots"; enabled: boolean }
   | { kind: "set-theme"; theme: Theme }
   | { kind: "spin"; round: number }
+  /** Put the round on a category the host chose, instead of spinning for it. */
+  | { kind: "pick-category"; round: number; categoryId: string }
   | { kind: "start-round"; round: number }
   | { kind: "pause-all"; paused: boolean }
   | { kind: "add-time-all"; seconds: number }
@@ -933,6 +968,8 @@ export type RemoteCommand =
   | { kind: "host-vote"; pollId: string; categoryId: string }
   /** The host's own like, or unlike, of a category this game has played. */
   | { kind: "host-like"; categoryId: string; liked: boolean }
+  /** Mark a player away so the room stops waiting on them, or bring them back. */
+  | { kind: "set-player-inactive"; playerId: string; inactive: boolean }
   /** Send a knocked-out player back into the bracket. */
   | { kind: "reinstate"; playerId: string }
   /** Stop the night where it stands and put the final places up. */

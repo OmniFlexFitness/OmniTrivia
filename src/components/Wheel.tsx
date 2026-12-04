@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useGame } from "../context/GameContext";
-import { planSpin, wheelCategories } from "../services/wheel";
+import { planSpin, restingRotation, wheelCategories } from "../services/wheel";
+import { categoryOfMatch, matchLength, matchNumberOf } from "../services/bracket";
 import { Category } from "../types";
 import Button from "./Button";
 import WheelFace from "./WheelFace";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { ArrowRight, ListChecks, RotateCcw } from "lucide-react";
 
 /**
  * The host's wheel — the only one in the game that decides anything.
@@ -14,6 +15,13 @@ import { ArrowRight, RotateCcw } from "lucide-react";
  * can respin as many times as they like, and only START ROUND commits it. The projector and the players' phones draw the same face (see
  * `WheelFace`) but are only watching: they are told the category once the
  * wheel has stopped, never where it is going.
+ *
+ * The host can also *choose* the round instead of spinning for it: PICK A
+ * CATEGORY lists what is left on the wheel, and choosing one turns the wheel
+ * to that slice. To the room it is the same thing either way — the wheel
+ * turns, stops, and the category under the pointer is the round — and it is
+ * no more final than a spin: the host can pick again, or respin, until START
+ * ROUND.
  */
 
 // Minimum velocity (deg/s) required to trigger a spin by flicking. Kept low
@@ -37,6 +45,9 @@ const Wheel: React.FC = () => {
     totalRounds,
     roundsConfig,
     remoteSpinRequest,
+    remotePickRequest,
+    freeForAll,
+    matchPlay,
   } = useGame();
 
   // Core state
@@ -54,6 +65,8 @@ const Wheel: React.FC = () => {
    * stays on screen.
    */
   const [lockedSlices, setLockedSlices] = useState<Category[] | null>(null);
+  /** The list of categories to choose from is open. */
+  const [picking, setPicking] = useState(false);
 
   // Drag state
   const [isDragging, setIsDragging] = useState(false);
@@ -148,13 +161,14 @@ const Wheel: React.FC = () => {
    * `revealCategory` is handed an index rather than an id: the pointer is the
    * authority, and the game moves that category into this round's slot.
    */
-  const triggerSpin = useCallback(
-    (velocity: number) => {
+  const turnWheel = useCallback(
+    (plan: (from: number) => { finalRotation: number; landedIndex: number }) => {
       if (isSpinning) return;
 
       // A respin: the last landing is off the table until this one stops.
       setWinningCategory(null);
       setIsSpinning(true);
+      setPicking(false);
       // Hold the slices still for the rest of this round. Landing rewrites the
       // list they come from, and a wheel that re-labels itself mid-spin is a
       // wheel that lies about where it stopped.
@@ -163,11 +177,7 @@ const Wheel: React.FC = () => {
       // room on a suspense screen while the host spins.
       beginWheelSpin();
 
-      const { finalRotation, landedIndex } = planSpin(
-        rotationRef.current,
-        velocity,
-        sliceCount,
-      );
+      const { finalRotation, landedIndex } = plan(rotationRef.current);
 
       rotationRef.current = finalRotation;
       setRotation(finalRotation);
@@ -185,13 +195,37 @@ const Wheel: React.FC = () => {
         revealCategory(landedIndex, landed?.id);
       }, SPIN_MS);
     },
-    [
-      isSpinning,
-      activeCategories,
-      sliceCount,
-      beginWheelSpin,
-      revealCategory,
-    ],
+    [isSpinning, activeCategories, beginWheelSpin, revealCategory],
+  );
+
+  /** Spin, and play whatever it lands on. */
+  const triggerSpin = useCallback(
+    (velocity: number) =>
+      turnWheel((from) => planSpin(from, velocity, sliceCount)),
+    [turnWheel, sliceCount],
+  );
+
+  /**
+   * Put the round on a category the host chose.
+   *
+   * The wheel is turned to it rather than skipped: the room is watching a
+   * wheel, and a category that simply appeared would look like the screen
+   * had broken. So this is a spin whose resting place is known — two full
+   * turns and on to the chosen slice — and everything after it is the same
+   * landing a spin makes, read off the same pointer.
+   */
+  const pickCategory = useCallback(
+    (categoryId: string) => {
+      const index = activeCategories.findIndex(
+        (category) => category.id === categoryId,
+      );
+      if (index < 0) return;
+      turnWheel((from) => ({
+        finalRotation: restingRotation(from, index, sliceCount, 2),
+        landedIndex: index,
+      }));
+    },
+    [turnWheel, activeCategories, sliceCount],
   );
 
   // Handle drag end - trigger spin if velocity threshold met
@@ -226,6 +260,15 @@ const Wheel: React.FC = () => {
     if (isHost) handleSpinClick();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteSpinRequest]);
+
+  // A category chosen from the remote is this wheel's pick, on the same terms.
+  const picksSeen = useRef(remotePickRequest.seq);
+  useEffect(() => {
+    if (remotePickRequest.seq === picksSeen.current) return;
+    picksSeen.current = remotePickRequest.seq;
+    if (isHost) pickCategory(remotePickRequest.categoryId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remotePickRequest.seq]);
 
   // Animate deceleration for sub-threshold spins
   const animateDeceleration = useCallback(() => {
@@ -321,6 +364,7 @@ const Wheel: React.FC = () => {
   useEffect(() => {
     setLockedSlices(null);
     setWinningCategory(null);
+    setPicking(false);
   }, [currentRound]);
 
   const handleContinue = () => {
@@ -335,11 +379,63 @@ const Wheel: React.FC = () => {
       ? "none"
       : "transform 0.1s ease-out";
 
+  // Choosing the round by hand. Offered wherever a spin is, and only while
+  // there is a choice to make: the last round's wheel has one slice on it.
+  const picker =
+    isHost && sliceCount > 1 ? (
+      <div className="w-full mt-3">
+        <button
+          type="button"
+          onClick={() => setPicking((open) => !open)}
+          aria-expanded={picking}
+          className="mx-auto flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-slate-400 hover:text-white"
+          title="Choose this round's category yourself instead of spinning for it"
+        >
+          <ListChecks size={14} />
+          {picking ? "hide the list" : "pick a category instead"}
+        </button>
+        {picking && (
+          <div className="mt-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              {activeCategories.map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => pickCategory(category.id)}
+                  aria-pressed={winningCategory?.id === category.id}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-bold transition-colors ${
+                    winningCategory?.id === category.id
+                      ? "border-neon-blue bg-neon-blue/10 text-white"
+                      : "border-slate-700 bg-slate-800 text-slate-200 hover:border-neon-blue hover:text-white"
+                  }`}
+                >
+                  <span aria-hidden="true">{category.icon}</span>
+                  <span className="min-w-0 truncate">{category.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="text-slate-500 text-xs text-center mt-2">
+              The wheel turns to the one you choose, so the room still sees
+              it land. Every other category stays on the wheel for a later
+              round.
+            </div>
+          </div>
+        )}
+      </div>
+    ) : null;
+
   return (
     <div className="flex flex-col items-center justify-center h-full">
       <div className="text-center mb-8">
         <div className="inline-block px-4 py-1 bg-slate-800 rounded-full text-neon-blue font-mono text-sm mb-2 border border-slate-700">
           ROUND {currentRound} OF {totalRounds}
+          {freeForAll && matchPlay && (
+            <>
+              {" · "}MATCH {matchNumberOf(currentRound)}, CATEGORY{" "}
+              {categoryOfMatch(currentRound)} OF{" "}
+              {matchLength(matchNumberOf(currentRound), totalRounds)}
+            </>
+          )}
         </div>
         <h2 className="text-3xl font-bold text-white neon-text mb-2">
           CATEGORY SELECTION
@@ -403,9 +499,11 @@ const Wheel: React.FC = () => {
                   </Button>
                 </div>
                 <div className="text-slate-500 text-xs text-center mt-2">
-                  Not this one? Respin as many times as you like — nothing is
-                  locked in until you start the round.
+                  Not this one? Respin as many times as you like, or pick the
+                  category yourself — nothing is locked in until you start the
+                  round.
                 </div>
+                {picker}
               </>
             )}
           </div>
@@ -425,6 +523,7 @@ const Wheel: React.FC = () => {
                 ? "The wheel is spinning..."
                 : "Or flick the wheel with your mouse or finger."}
             </div>
+            {!isSpinning && picker}
           </div>
         ) : (
           <div className="text-slate-500 text-sm text-center">

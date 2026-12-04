@@ -51,11 +51,13 @@ import {
   shuffle,
   withoutTypedAnswers,
 } from "../services/questionSet";
+import { wheelCategories } from "../services/wheel";
 import {
   buildFirstRound,
   championAtEnd,
   gameFormat,
   enterRound,
+  fieldIsHeldFor,
   openingOptions,
   settleRound,
 } from "../services/bracket";
@@ -67,8 +69,10 @@ import {
   closeLaneQuestion,
   laneAnswers,
   recordLaneAnswer,
+  retireOpenSeats,
   roundIsComplete,
   setLanePaused,
+  setPlayerInactive,
   stopRoundInPlace,
   syncLaneRosters,
   tickRound,
@@ -188,6 +192,12 @@ interface GameContextType extends GameState {
    */
   remoteSpinRequest: number;
   /**
+   * The same, for a category the host chose from a remote instead of
+   * spinning for: `seq` goes up with each request, and the host's wheel turns
+   * itself to `categoryId` and lands there.
+   */
+  remotePickRequest: { seq: number; categoryId: string };
+  /**
    * The link a tablet opens to become this game's remote without typing the
    * host password: the remote's address with the password's proof after the
    * `#`. Null until there is a game to pair with.
@@ -243,6 +253,21 @@ interface GameContextType extends GameState {
    * window: up until the first round is drawn.
    */
   setFreeForAll: (enabled: boolean) => void;
+  /**
+   * Match play, the option that pairs with a free-for-all: the rounds are
+   * played in matches of three categories, the best score across a match
+   * wins it, the field is held for the length of a match, and the night goes
+   * to whoever won the most matches. Does nothing without a free-for-all.
+   * Same window: up until the first round is drawn.
+   */
+  setMatchPlay: (enabled: boolean) => void;
+  /**
+   * Mark a player away, so nothing in the room waits on them, or bring them
+   * back. The game does this by itself when somebody lets two questions in a
+   * row run out; this is the host's override in either direction. Returns
+   * why not, if not.
+   */
+  markPlayerInactive: (playerId: string, inactive: boolean) => string | null;
   /**
    * End the night now and put the final places up — from the wheel, in the
    * middle of a round (which is settled on the scores as they stand first), or
@@ -466,9 +491,12 @@ const DISPLACED_WARNING =
  * host is ending the game and there is no next round to draw.
  */
 const finishRound = (
-  prev: GameState,
+  unsettled: GameState,
   { drawNext = true }: { drawNext?: boolean } = {},
 ): GameState => {
+  // A round can be complete with seats still open: the ones whose players are
+  // away, which the room stopped waiting on. They stop where they stand.
+  const prev = retireOpenSeats(unsettled);
   const roundIndex = prev.currentRound - 1;
   const current = prev.bracket[roundIndex];
 
@@ -535,10 +563,16 @@ const finishRound = (
   // a latecomer into qualifying or onto the Redemption Table, a player sent
   // back in onto the bracket's entry side. With no next round there is
   // nothing to enter, and the flag is simply cleared.
+  //
+  // Match play holds the field for a whole match, so there the draw just made
+  // only takes them if it opens one; otherwise they keep waiting for the
+  // round that does.
   let next = bracket[roundIndex + 1] ?? null;
+  const fieldHeld = fieldIsHeldFor(prev, prev.currentRound + 1);
   const entered = players.map((player) => {
     if (!player.entering) return player;
     if (!next) return { ...player, entering: false };
+    if (fieldHeld) return player;
     const result = enterRound(next, player, prev.losersBracket);
     if (!result) return { ...player, entering: false };
     next = result.round;
@@ -577,7 +611,10 @@ const concludeGame = (prev: GameState): GameState => {
     // The format comes from the setting: a round robin ended on round one's
     // wheel has no rounds left to say it was one.
     championId:
-      prev.championId ?? championAtEnd(prev.players, bracket, gameFormat(prev)),
+      prev.championId ??
+      championAtEnd(prev.players, bracket, gameFormat(prev), {
+        matchPlay: prev.matchPlay,
+      }),
     wheelSpinning: false,
     phase: GamePhase.GAME_OVER,
   };
@@ -654,6 +691,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     losersBracket: false,
     roundRobin: false,
     freeForAll: false,
+    matchPlay: false,
     qualifyingRounds: DEFAULT_QUALIFYING_ROUNDS,
     // A host who turned bots off last time meant it for next time too.
     botsEnabled: readBotsPreference(),
@@ -678,6 +716,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   const [broadcastConnected, setBroadcastConnected] = useState(false);
   const [remotes, setRemotes] = useState<RemoteBinding[]>([]);
   const [remoteSpinRequest, setRemoteSpinRequest] = useState(0);
+  const [remotePickRequest, setRemotePickRequest] = useState({ seq: 0, categoryId: "" });
   const broadcastSeenAt = useRef(0);
   // Identifies this host window on the shared channel. Two host tabs in one
   // browser would otherwise both publish into the same projector.
@@ -1974,6 +2013,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         : { ...prev, freeForAll: enabled },
     );
 
+  const setMatchPlay = (enabled: boolean) =>
+    setState((prev) =>
+      prev.bracket.length > 0 && prev.phase !== GamePhase.LOBBY
+        ? prev
+        : { ...prev, matchPlay: enabled },
+    );
+
+  const markPlayerInactive = (playerId: string, inactive: boolean): string | null => {
+    const player = stateRef.current.players.find((p) => p.id === playerId);
+    if (!player) return "That player has left the game.";
+    if (player.isBot) return "Bots are never away — they always answer.";
+    setState((prev) => {
+      const next = setPlayerInactive(prev, playerId, inactive);
+      // Marking the last holdout away can be what finishes the round.
+      return roundIsComplete(next) ? finishRound(next) : next;
+    });
+    return null;
+  };
+
   const setQualifyingRounds = (rounds: number) =>
     setState((prev) =>
       prev.bracket.length > 0 && prev.phase !== GamePhase.LOBBY
@@ -2389,6 +2447,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         wildcardUsed: false,
         benched: false,
         entering: false,
+        // Everybody starts the night present, whatever the last one decided.
+        inactive: false,
+        missedInRow: 0,
         lastAnswerCorrect: undefined,
       }));
 
@@ -2872,6 +2933,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         // Everybody who was in the room by the end is in from the start.
         benched: false,
         entering: false,
+        inactive: false,
+        missedInRow: 0,
         lastAnswerCorrect: undefined,
       })),
     }));
@@ -3074,6 +3137,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         if (!is(GamePhase.LOBBY)) return "The first round is already drawn.";
         setFreeForAll(command.enabled);
         return null;
+      case "set-match-play":
+        if (!is(GamePhase.LOBBY)) return "The first round is already drawn.";
+        if (!current.freeForAll) return "Match play pairs with a free-for-all — switch that on first.";
+        setMatchPlay(command.enabled === true);
+        return null;
       case "spin":
         if (!is(GamePhase.CATEGORY_SELECT) || current.currentRound !== command.round) {
           return "That wheel has already been played.";
@@ -3081,6 +3149,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         if (current.wheelSpinning) return "The wheel is already spinning.";
         setRemoteSpinRequest((count) => count + 1);
         return null;
+      case "pick-category": {
+        if (!is(GamePhase.CATEGORY_SELECT) || current.currentRound !== command.round) {
+          return "That wheel has already been played.";
+        }
+        if (current.wheelSpinning) return "The wheel is already spinning.";
+        const categoryId = typeof command.categoryId === "string" ? command.categoryId : "";
+        const onWheel = wheelCategories(current.roundsConfig, current.currentRound);
+        if (!onWheel.some((category) => category.id === categoryId)) {
+          return "That category is not on the wheel — it has been played, or it is not in this game.";
+        }
+        setRemotePickRequest((request) => ({ seq: request.seq + 1, categoryId }));
+        return null;
+      }
+      case "set-player-inactive":
+        if (typeof command.playerId !== "string") return "That player did not come through — try again.";
+        return markPlayerInactive(command.playerId, command.inactive === true);
       case "start-round":
         if (!is(GamePhase.CATEGORY_SELECT) || current.currentRound !== command.round) {
           return "That round has already started.";
@@ -3304,6 +3388,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         broadcastConnected,
         remotes,
         remoteSpinRequest,
+        remotePickRequest,
         remotePairingUrl: () =>
           state.isHost && state.gamePin && hostProofRef.current
             ? `${remoteUrl(state.gamePin)}#${PAIRING_KEY_PARAM}=${hostProofRef.current}`
@@ -3323,6 +3408,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         setQualifyingRounds,
         setRoundRobin,
         setFreeForAll,
+        setMatchPlay,
+        markPlayerInactive,
         endGameNow,
         setBotsEnabled,
         setTheme,

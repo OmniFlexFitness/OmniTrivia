@@ -87,8 +87,12 @@ const ROOM_TTL_MS = 20000;
  *
  * 13: the free-for-all. An older screen would draw every player's own seat as
  * a bye, show no round places and call a bracket's podium, so it reloads.
+ *
+ * 14: match play, and players marked away. An older screen would call a
+ * match-play night on the running totals instead of on matches won, and an
+ * older remote would have no way to bring an away player back, so it reloads.
  */
-export const SNAPSHOT_VERSION = 13;
+export const SNAPSHOT_VERSION = 14;
 
 /** How a snapshot's version compares to what this build can render. */
 export type SnapshotFit = "ok" | "sender-is-newer" | "sender-is-older";
