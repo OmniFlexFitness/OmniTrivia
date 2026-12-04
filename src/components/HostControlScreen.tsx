@@ -16,28 +16,39 @@ import { QuestionImage } from "./answers/PinBoard";
 import { typeInfo } from "../services/questionTypes";
 import {
   answerBy,
+  awayIds,
   broadcastIndex,
   everyLaneCompleted,
   laneCompletedCount,
   laneForPlayer,
   laneHasCompleted,
   laneIsRunning,
+  laneIsWaitedOn,
   laneStatus,
   seatCompletedCount,
+  seatHasCompleted,
   seatFor,
 } from "../services/lanes";
 import Button from "./Button";
 import AvatarDisplay from "./AvatarDisplay";
 import BracketView, { SideTag } from "./BracketView";
 import {
+  categoryOfMatch,
   championAtEnd,
+  fieldIsHeldFor,
   gameFormat,
   isFreeForAllRound,
+  isMatchCloser,
+  matchCountFor,
+  matchLength,
+  matchNumberOf,
+  matchWinnerId,
   matchupById,
   matchupForPlayer,
   sideOf,
 } from "../services/bracket";
 import RoundPlacings from "./RoundPlacings";
+import MatchBoard, { MatchLedger } from "./MatchBoard";
 import QuestionCard from "./QuestionCard";
 import { QuestionPanel } from "./CyberQuestion";
 import PrizePodium from "./PrizePodium";
@@ -233,6 +244,40 @@ const QuestionReference: React.FC<{
   );
 };
 
+/** The mark on a player the room has stopped waiting for. */
+const AwayTag: React.FC = () => (
+  <span
+    className="px-1.5 rounded border border-amber-400/60 text-[9px] font-mono uppercase tracking-widest text-amber-300 shrink-0"
+    title="Away — two questions in a row ran out unanswered, or you marked them. The big screen and the round are not waiting on them. Any answer from their phone brings them back."
+  >
+    AWAY
+  </span>
+);
+
+/** Mark one player away, or bring them back. */
+const AwayButton: React.FC<{
+  inactive: boolean;
+  name: string;
+  onChange: (inactive: boolean) => void;
+}> = ({ inactive, name, onChange }) => (
+  <button
+    type="button"
+    onClick={() => onChange(!inactive)}
+    className={`shrink-0 px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase tracking-widest transition-colors ${
+      inactive
+        ? "border-neon-green/60 text-neon-green hover:bg-neon-green/10"
+        : "border-slate-600 text-slate-400 hover:text-amber-300 hover:border-amber-400/60"
+    }`}
+    title={
+      inactive
+        ? `Bring ${name} back — the room waits on them again`
+        : `Mark ${name} away — the big screen and the round stop waiting on them. They keep their seat and score, and any answer brings them back.`
+    }
+  >
+    {inactive ? "bring back" : "mark away"}
+  </button>
+);
+
 /** One player's row inside a match: where they are and what they are doing. */
 const SeatRow: React.FC<{
   seat: LaneSeat;
@@ -240,6 +285,7 @@ const SeatRow: React.FC<{
   player: Player | undefined;
   questionsInRound: number;
 }> = ({ seat, lane, player, questionsInRound }) => {
+  const { markPlayerInactive } = useGame();
   if (!player) return null;
 
   const record = answerBy(lane, seat.playerId, seat.questionIndex);
@@ -292,10 +338,15 @@ const SeatRow: React.FC<{
       />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-white truncate">{player.name}</span>
+          <span
+            className={`font-bold truncate ${player.inactive ? "text-slate-500" : "text-white"}`}
+          >
+            {player.name}
+          </span>
           <span className="font-mono font-black text-neon-green shrink-0">
             {player.roundScore}
           </span>
+          {player.inactive && <AwayTag />}
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
@@ -304,6 +355,15 @@ const SeatRow: React.FC<{
           {state()}
         </div>
       </div>
+      {/* The host's own call, either way: the count that marks somebody away
+          cannot see them walk out of the room, or walk back in. */}
+      {!player.isBot && seat.status !== LaneStatus.DONE && (
+        <AwayButton
+          inactive={Boolean(player.inactive)}
+          name={player.name}
+          onChange={(inactive) => markPlayerInactive(player.id, inactive)}
+        />
+      )}
       {seat.status === LaneStatus.ANSWERING && (
         <div className="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden shrink-0">
           <div
@@ -465,15 +525,24 @@ const LaneCard: React.FC<{ lane: MatchupLane }> = ({ lane }) => {
 const EndRoundControl: React.FC<{ className?: string }> = ({
   className = "",
 }) => {
-  const { lanes, endRoundNow } = useGame();
+  const game = useGame();
+  const { lanes, endRoundNow } = game;
   const [confirming, setConfirming] = React.useState(false);
 
-  const liveMatches = lanes.filter(
-    (lane) => laneStatus(lane) !== LaneStatus.DONE,
-  ).length;
-  const livePlayers = lanes
+  // Only the players the room is still waiting on. Somebody away is not
+  // "still answering", and counting them here is the wait the host is trying
+  // to get out of.
+  const away = awayIds(game);
+  const open = lanes
     .flatMap((lane) => lane.seats)
-    .filter((seat) => seat.status !== LaneStatus.DONE).length;
+    .filter((seat) => seat.status !== LaneStatus.DONE);
+  const livePlayers = open.filter((seat) => !away.has(seat.playerId)).length;
+  const awayPlayers = open.length - livePlayers;
+  const liveMatches = lanes.filter((lane) =>
+    lane.seats.some(
+      (seat) => seat.status !== LaneStatus.DONE && !away.has(seat.playerId),
+    ),
+  ).length;
 
   if (livePlayers === 0) {
     return (
@@ -505,7 +574,8 @@ const EndRoundControl: React.FC<{ className?: string }> = ({
     <div className="w-full space-y-2 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-2.5">
       <p className="text-xs text-red-100 leading-snug">
         {liveMatches} match{liveMatches === 1 ? "" : "es"} still going,{" "}
-        {livePlayers} player{livePlayers === 1 ? "" : "s"} still answering. The
+        {livePlayers} player{livePlayers === 1 ? "" : "s"} still answering
+        {awayPlayers > 0 ? ` (${awayPlayers} more away)` : ""}. The
         round is settled on the scores as they stand — anything they have not
         answered yet is simply not played.
       </p>
@@ -541,7 +611,8 @@ const EndRoundControl: React.FC<{ className?: string }> = ({
  * a 1st, 2nd and 3rd to read out. It cannot be taken back, so it always asks.
  */
 const EndGameControl: React.FC = () => {
-  const { phase, players, bracket, endGameNow, roundRobin, freeForAll } = useGame();
+  const { phase, players, bracket, endGameNow, roundRobin, freeForAll, matchPlay } =
+    useGame();
   const format = gameFormat({ roundRobin, freeForAll });
   const [confirming, setConfirming] = React.useState(false);
 
@@ -549,7 +620,7 @@ const EndGameControl: React.FC = () => {
   // the final screen will make.
   const played = bracket.filter((round) => round.resolved);
   const leader = players.find(
-    (p) => p.id === championAtEnd(players, played, format),
+    (p) => p.id === championAtEnd(players, played, format, { matchPlay }),
   );
 
   if (!confirming) {
@@ -671,18 +742,41 @@ const RoomScreenPanel: React.FC = () => {
   const game = useGame();
   const {
     lanes,
+    players,
     questionsQueue,
     broadcastRevealing,
     broadcastRevealSecondsLeft,
     autoAdvance,
     advanceBroadcastNow,
+    markPlayerInactive,
+    freeForAll,
   } = game;
 
   const index = broadcastIndex(game);
   const question = questionsQueue[index];
-  const through = lanes.filter((lane) => laneHasCompleted(lane, index)).length;
-  const revealing = broadcastRevealing && everyLaneCompleted(lanes, index);
-  const allDone = lanes.every((lane) => laneStatus(lane) === LaneStatus.DONE);
+  // The same sums the big screen is doing: players who are away are in none
+  // of them, because the room is not waiting on them.
+  const away = awayIds(game);
+  const waitedOn = lanes.filter((lane) => laneIsWaitedOn(lane, away));
+  const through = waitedOn.filter((lane) => laneHasCompleted(lane, index, away)).length;
+  const revealing = broadcastRevealing && everyLaneCompleted(lanes, index, away);
+  const allDone = waitedOn.every((lane) =>
+    lane.seats.every(
+      (seat) => seat.status === LaneStatus.DONE || away.has(seat.playerId),
+    ),
+  );
+  // Exactly who the big screen is still holding for, and how long each of
+  // them can still take — the answer to "who are we waiting on?".
+  const holdouts = lanes
+    .flatMap((lane) => lane.seats)
+    .filter((seat) => !away.has(seat.playerId) && !seatHasCompleted(seat, index))
+    .map((seat) => ({ seat, player: players.find((p) => p.id === seat.playerId) }))
+    .filter((row): row is { seat: LaneSeat; player: Player } => Boolean(row.player));
+  const awayNow = players.filter(
+    (player) =>
+      player.inactive &&
+      lanes.some((lane) => lane.seats.some((seat) => seat.playerId === player.id)),
+  );
 
   if (!question) {
     return <p className="text-slate-500 text-sm">Nothing on the big screen.</p>;
@@ -695,7 +789,7 @@ const RoomScreenPanel: React.FC = () => {
           Showing Q{index + 1} of {questionsQueue.length}
         </span>
         <span className={revealing ? "text-green-400" : "text-neon-yellow"}>
-          {through}/{lanes.length} matches through it
+          {through}/{waitedOn.length} {freeForAll ? "players" : "matches"} through it
         </span>
       </div>
 
@@ -732,6 +826,79 @@ const RoomScreenPanel: React.FC = () => {
         </div>
       )}
 
+      {/* Who, by name. A host staring at "1 still answering" needs to know
+          whether that one is thinking or has gone to the bar. */}
+      {!revealing && holdouts.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
+            Waiting on {holdouts.length}
+          </div>
+          {holdouts.slice(0, 6).map(({ seat, player }) => (
+            <div
+              key={player.id}
+              className="flex items-center gap-2 rounded-lg bg-slate-900 px-2 py-1.5 text-xs"
+            >
+              <span className="flex-1 min-w-0 truncate font-bold">{player.name}</span>
+              <span className="font-mono text-slate-400">
+                {seat.questionIndex < index
+                  ? `on Q${seat.questionIndex + 1}`
+                  : seat.timerPaused
+                    ? "paused"
+                    : `${seat.timeLeft}s`}
+              </span>
+              {(player.missedInRow ?? 0) > 0 && (
+                <span
+                  className="font-mono text-[10px] uppercase tracking-widest text-amber-300"
+                  title="Questions in a row that ran out with no answer — one more and they are marked away"
+                >
+                  missed {player.missedInRow}
+                </span>
+              )}
+              {!player.isBot && (
+                <AwayButton
+                  inactive={false}
+                  name={player.name}
+                  onChange={(inactive) => markPlayerInactive(player.id, inactive)}
+                />
+              )}
+            </div>
+          ))}
+          {holdouts.length > 6 && (
+            <div className="text-[10px] font-mono uppercase tracking-widest text-slate-600">
+              + {holdouts.length - 6} more
+            </div>
+          )}
+        </div>
+      )}
+
+      {awayNow.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
+            Away · not waited on · {awayNow.length}
+          </div>
+          {awayNow.map((player) => (
+            <div
+              key={player.id}
+              className="flex items-center gap-2 rounded-lg bg-slate-900/60 px-2 py-1.5 text-xs text-slate-400"
+            >
+              <span className="flex-1 min-w-0 truncate">{player.name}</span>
+              <AwayButton
+                inactive
+                name={player.name}
+                onChange={(inactive) => markPlayerInactive(player.id, inactive)}
+              />
+            </div>
+          ))}
+          {away.size === 0 && (
+            <div className="text-[10px] text-slate-500 leading-snug">
+              Everybody in the round is away, so the room is waiting as normal —
+              there is nobody to move on for. End the round from the match
+              board if the night needs to move.
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Ending the round lives on the match board, with the other controls
           that reach the whole field. */}
       {allDone && (
@@ -756,16 +923,24 @@ const RoomScreenPanel: React.FC = () => {
  * on the bench, so a night where everybody turned up on time never sees it.
  */
 const BenchPanel: React.FC = () => {
+  const game = useGame();
   const { players, phase, currentRound, admitPlayer, admitLatecomers, turnAwayPlayer } =
-    useGame();
+    game;
   const [refusal, setRefusal] = React.useState<string | null>(null);
   const bench = players.filter((player) => player.benched);
   if (bench.length === 0) return null;
 
   const waiting = bench.filter((player) => !player.entering);
-  const where =
-    phase === GamePhase.PLAYING
-      ? "in from the next round"
+  // Match play holds the field for a whole match: the way in is the round
+  // that opens the next one.
+  const held = fieldIsHeldFor(
+    game,
+    phase === GamePhase.CATEGORY_SELECT ? currentRound : currentRound + 1,
+  );
+  const where = held
+    ? "from the next match"
+    : phase === GamePhase.PLAYING
+      ? "from the next round"
       : phase === GamePhase.ROUND_END
         ? "into the next round's draw"
         : phase === GamePhase.CATEGORY_SELECT && currentRound === 1
@@ -802,7 +977,7 @@ const BenchPanel: React.FC = () => {
             <span className="flex-1 min-w-0 truncate font-bold">{player.name}</span>
             {player.entering ? (
               <span className="text-[10px] font-mono uppercase tracking-widest text-neon-green">
-                in from next round
+                {held ? "in from next match" : "in from next round"}
               </span>
             ) : (
               <>
@@ -827,9 +1002,10 @@ const BenchPanel: React.FC = () => {
         ))}
       </div>
       <p className="text-[11px] text-slate-500 mt-2 leading-snug">
-        Only you can see this list. Dealt in {where}. In qualifying they join
-        the field; once the bracket is drawn they start on the Redemption
-        Table, and BACK IN below puts them in the bracket.
+        Only you can see this list. Dealt in {where}.{" "}
+        {held
+          ? "Match play keeps the same players for a whole match, so nobody joins part-way through one."
+          : "In qualifying they join the field; once the bracket is drawn they start on the Redemption Table, and BACK IN below puts them in the bracket."}
       </p>
       {refusal && <p className="text-xs text-amber-300 mt-2">{refusal}</p>}
     </Panel>
@@ -958,12 +1134,20 @@ const RoundEndControls: React.FC = () => {
     totalRounds,
     championId,
     nextRound,
+    matchPlay,
   } = useGame();
 
   const round = bracket[currentRound - 1];
   const next = bracket[currentRound];
   const isLastRound = championId !== null || currentRound >= totalRounds;
   const freeForAll = isFreeForAllRound(round);
+  // Match play: which match this round belongs to, and whether it decided it.
+  const inMatches = freeForAll && matchPlay;
+  const matchNumber = matchNumberOf(currentRound);
+  const matchOver = inMatches && isMatchCloser(currentRound, totalRounds);
+  const matchWinner = matchOver
+    ? players.find((p) => p.id === matchWinnerId(bracket, matchNumber, totalRounds))
+    : undefined;
 
   return (
     <div className="space-y-4">
@@ -977,6 +1161,14 @@ const RoundEndControls: React.FC = () => {
           <p className="text-slate-400 text-sm">
             {championId
               ? "The bracket is decided — one player is left standing."
+              : inMatches
+                ? matchOver
+                  ? `Match ${matchNumber} is decided${matchWinner ? ` — ${matchWinner.name} takes it` : ", and nobody scored in it"}. ${
+                      currentRound < totalRounds
+                        ? `Match ${matchNumber + 1} of ${matchCountFor(totalRounds)} is up next: everybody starts it level, and anyone waiting to join is dealt in now.`
+                        : "That was the last match — most matches won takes the night."
+                    }`
+                  : `Category ${categoryOfMatch(currentRound)} of ${matchLength(matchNumber, totalRounds)} in match ${matchNumber} is in. The same players carry on to the next category, and the best score across the match wins it.`
               : freeForAll
                 ? currentRound < totalRounds
                   ? `The round's 1st, 2nd and 3rd are paid. Round ${currentRound + 1} of ${totalRounds} is up next — the highest total after round ${totalRounds} wins.`
@@ -991,8 +1183,25 @@ const RoundEndControls: React.FC = () => {
 
         <HostLikeStrip />
 
+        {inMatches && (
+          <MatchBoard
+            rounds={bracket}
+            matchNumber={matchNumber}
+            totalRounds={totalRounds}
+            players={players}
+            size="desk"
+          />
+        )}
+
         {round && freeForAll ? (
-          <RoundPlacings round={round} players={players} size="desk" />
+          <>
+            {inMatches && (
+              <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
+                This round
+              </div>
+            )}
+            <RoundPlacings round={round} players={players} size="desk" />
+          </>
         ) : round ? (
           <BracketView
             bracket={[round]}
@@ -1029,11 +1238,13 @@ const GameOverControls: React.FC<{ onShowInsights: () => void }> = ({
     championId,
     roundRobin,
     freeForAll,
+    matchPlay,
     playAgain,
     restartGame,
   } = useGame();
   const champion = players.find((p) => p.id === championId);
   const format = gameFormat({ roundRobin, freeForAll });
+  const inMatches = format === "freeForAll" && matchPlay;
 
   return (
     <div className="space-y-4">
@@ -1056,9 +1267,17 @@ const GameOverControls: React.FC<{ onShowInsights: () => void }> = ({
         bracket={bracket}
         championId={championId}
         format={format}
+        matchPlay={inMatches}
         size="desk"
         hideChampion
       />
+
+      {/* Match by match: who took each one, which is what decided the night. */}
+      {inMatches && (
+        <Panel title="Every match">
+          <MatchLedger rounds={bracket} players={players} size="desk" />
+        </Panel>
+      )}
 
       <Panel title="What the room wants next">
         <BallotPanel />
@@ -1294,6 +1513,8 @@ const HostControlScreen: React.FC = () => {
     championId,
     roundRobin,
     freeForAll,
+    matchPlay,
+    markPlayerInactive,
     loading,
     roomWarning,
     remotes,
@@ -1332,6 +1553,11 @@ const HostControlScreen: React.FC = () => {
   const seats = lanes.flatMap((lane) => lane.seats);
   const seatsDone = seats.filter(
     (seat) => seat.status === LaneStatus.DONE,
+  ).length;
+  const seatsAway = seats.filter(
+    (seat) =>
+      seat.status !== LaneStatus.DONE &&
+      players.find((player) => player.id === seat.playerId)?.inactive,
   ).length;
   const likesThisGame = categoryLikes.reduce(
     (total, row) => total + row.playerIds.length,
@@ -1380,10 +1606,18 @@ const HostControlScreen: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-mono uppercase tracking-widest text-slate-500">
             Round {currentRound}/{totalRounds}
+            {freeForAll && matchPlay && currentRound > 0 && (
+              <>
+                {" · "}match {matchNumberOf(currentRound)}/{matchCountFor(totalRounds)}
+              </>
+            )}
           </span>
           {phase === GamePhase.PLAYING && seats.length > 0 && (
             <span className="text-xs font-mono uppercase tracking-widest text-slate-500">
               {seatsDone}/{seats.length} players finished
+              {seatsAway > 0 && (
+                <span className="text-amber-300"> · {seatsAway} away</span>
+              )}
             </span>
           )}
 
@@ -1607,6 +1841,19 @@ const HostControlScreen: React.FC = () => {
                       >
                         {player.entering ? "NEXT" : "BENCH"}
                       </span>
+                    )}
+                    {/* Away carries from round to round until they answer,
+                        so the way back has to be here too — between rounds
+                        there is no seat row to press it on. */}
+                    {player.inactive && (
+                      <>
+                        <AwayTag />
+                        <AwayButton
+                          inactive
+                          name={player.name}
+                          onChange={(inactive) => markPlayerInactive(player.id, inactive)}
+                        />
+                      </>
                     )}
                     {player.eliminated && !player.benched && canReinstate && (
                       player.entering ? (

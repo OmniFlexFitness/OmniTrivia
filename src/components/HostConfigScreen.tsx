@@ -11,6 +11,7 @@ import LosersBracketToggle from './LosersBracketToggle';
 import QualifyingRoundsControl from "./QualifyingRoundsControl";
 import RoundRobinToggle from "./RoundRobinToggle";
 import FreeForAllToggle from "./FreeForAllToggle";
+import MatchPlayToggle from "./MatchPlayToggle";
 import BotsToggle from './BotsToggle';
 import TypedAnswersToggle from './TypedAnswersToggle';
 import DifficultyPicker from './DifficultyPicker';
@@ -37,6 +38,8 @@ const HostConfigScreen: React.FC = () => {
     setRoundRobin,
     freeForAll,
     setFreeForAll,
+    matchPlay,
+    setMatchPlay,
     botsEnabled,
     setBotsEnabled,
     typedAnswersEnabled,
@@ -220,7 +223,17 @@ const HostConfigScreen: React.FC = () => {
               how many rounds the night needs, so it belongs beside the two
               sliders that say how many there are. A round robin has no
               bracket, so the bracket's own settings step aside for it. */}
-          <FreeForAllToggle enabled={freeForAll} onChange={setFreeForAll} />
+          <FreeForAllToggle
+            enabled={freeForAll}
+            onChange={setFreeForAll}
+            matchPlay={matchPlay}
+          />
+
+          {/* Pairs with the free-for-all: it groups that format's rounds
+              into matches, so there is nothing for it to do without one. */}
+          {freeForAll && (
+            <MatchPlayToggle enabled={matchPlay} onChange={setMatchPlay} />
+          )}
 
           {/* A free-for-all has nobody to pair, so every pairing format
               steps aside for it. */}

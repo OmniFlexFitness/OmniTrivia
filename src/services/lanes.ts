@@ -6,10 +6,11 @@ import {
   LaneSeat,
   LaneStatus,
   MatchupLane,
+  Player,
   Question,
   RevealReason,
 } from "../types";
-import { REVEAL_DURATION, TIMER_DURATION } from "../constants";
+import { INACTIVE_AFTER_MISSES, REVEAL_DURATION, TIMER_DURATION } from "../constants";
 import { answeringRoster, redemptionRoster, rosterForRound } from "./bracket";
 import { gradeAnswer } from "./scoring";
 import { questionSeconds } from "./questionTypes";
@@ -158,17 +159,61 @@ export const seatCompletedCount = (
   return seat.questionIndex + (seat.status === LaneStatus.REVEAL ? 1 : 0);
 };
 
+/* ------------------------------------------------------------------ *
+ * Players who have gone away
+ *
+ * A seat always moves itself, so a player who has stopped answering costs
+ * their opponent nothing. What they used to cost was the room: the big screen
+ * trails the slowest seat, and a phone left face-down on a table is the
+ * slowest seat on every question — fifteen seconds of a full clock, each
+ * time, with the host watching "1 still answering" and knowing nobody is.
+ *
+ * So a player can be *away* (`Player.inactive`). Their seat is still dealt,
+ * still on its own clock and still scoreable — an answer brings them straight
+ * back — but nothing that waits for the field waits for them.
+ * ------------------------------------------------------------------ */
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/**
+ * The players the room is not waiting on: everybody marked away.
+ *
+ * Empty when *every* seat in the round belongs to somebody away. Skipping
+ * the whole field would run the round out from under a room that has all
+ * looked up at once — there is nobody to move on for, so it waits as it
+ * always did.
+ */
+export const awayIds = (state: GameState): ReadonlySet<string> => {
+  const away = new Set(
+    state.players.filter((player) => player.inactive).map((player) => player.id),
+  );
+  if (away.size === 0) return NOBODY;
+  const seats = state.lanes.flatMap((lane) => lane.seats);
+  return seats.some((seat) => !away.has(seat.playerId)) ? away : NOBODY;
+};
+
 /**
  * Has the whole match finished with a question?
  *
  * Both players have to be through it. A match with nobody left answering in it
  * (a host who switched answering off, a bye where the one player is out) is
  * through everything, so the room never ends up waiting on an empty table.
+ * Somebody in `away` is not waited on, wherever their seat has got to.
  */
 export const laneHasCompleted = (
   lane: MatchupLane,
   questionIndex: number,
-): boolean => lane.seats.every((seat) => seatHasCompleted(seat, questionIndex));
+  away: ReadonlySet<string> = NOBODY,
+): boolean =>
+  lane.seats.every(
+    (seat) => away.has(seat.playerId) || seatHasCompleted(seat, questionIndex),
+  );
+
+/** Is anybody at this table still being waited on at all? */
+export const laneIsWaitedOn = (
+  lane: MatchupLane,
+  away: ReadonlySet<string> = NOBODY,
+): boolean => lane.seats.some((seat) => !away.has(seat.playerId));
 
 /** How far a match as a whole has got: where its slower player is. */
 export const laneCompletedCount = (
@@ -195,13 +240,17 @@ export const laneStatus = (lane: MatchupLane): LaneStatus => {
     : LaneStatus.REVEAL;
 };
 
-/** True once every player in the field has finished with a question. */
+/**
+ * True once every player in the field has finished with a question — every
+ * player the room is waiting on, that is: anybody in `away` is left out.
+ */
 export const everyLaneCompleted = (
   lanes: MatchupLane[],
   questionIndex: number,
+  away: ReadonlySet<string> = NOBODY,
 ): boolean =>
   lanes.length > 0 &&
-  lanes.every((lane) => laneHasCompleted(lane, questionIndex));
+  lanes.every((lane) => laneHasCompleted(lane, questionIndex, away));
 
 /**
  * Every answer anyone has given to one question, for the room's tally.
@@ -351,6 +400,72 @@ export const buildRoundLanes = (state: GameState): MatchupLane[] => {
  * ------------------------------------------------------------------ */
 
 /**
+ * What one closed question says about whether its player is still there.
+ *
+ * - An answer is somebody at their phone: back, and the count starts again.
+ * - A question that ran out on the clock with nothing given counts towards
+ *   away; INACTIVE_AFTER_MISSES of them in a row and the room stops waiting.
+ * - A question the host closed says nothing either way. It was the desk that
+ *   ended it, not the player who let it go.
+ *
+ * Bots are never away: they are the app's own players, and they answer.
+ */
+const presenceAfter = (
+  player: Player,
+  reason: RevealReason,
+): Pick<Player, "inactive" | "missedInRow"> | Record<string, never> => {
+  if (reason === "answered") return { inactive: false, missedInRow: 0 };
+  if (reason !== "time" || player.isBot) return {};
+  const missedInRow = (player.missedInRow ?? 0) + 1;
+  return {
+    missedInRow,
+    inactive: player.inactive || missedInRow >= INACTIVE_AFTER_MISSES,
+  };
+};
+
+/**
+ * Mark one player away, or bring them back — the host's own call from the
+ * desk, for the player who has visibly left or the one the count got wrong.
+ *
+ * Marking somebody away can be what lets the room move on: they may have
+ * been the last seat it was waiting for. Bringing somebody back starts their
+ * count from nothing, so they get the full run of misses before the room
+ * gives up on them again.
+ */
+export const setPlayerInactive = (
+  state: GameState,
+  playerId: string,
+  inactive: boolean,
+): GameState => {
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (!player || player.isBot || Boolean(player.inactive) === inactive) return state;
+
+  return openBroadcastRevealIfDue({
+    ...state,
+    players: state.players.map((candidate) =>
+      candidate.id === playerId
+        ? { ...candidate, inactive, missedInRow: 0 }
+        : candidate,
+    ),
+  });
+};
+
+/** Somebody did something at their phone: they are here. */
+const markPresent = (state: GameState, playerId: string): GameState =>
+  state.players.some(
+    (player) => player.id === playerId && (player.inactive || player.missedInRow),
+  )
+    ? {
+        ...state,
+        players: state.players.map((player) =>
+          player.id === playerId
+            ? { ...player, inactive: false, missedInRow: 0 }
+            : player,
+        ),
+      }
+    : state;
+
+/**
  * Close one player's question: bank their points and give them a short
  * "locked in" beat before the next one.
  *
@@ -392,6 +507,7 @@ export const closeSeatQuestion = (
           redemptionScore: (player.redemptionScore ?? 0) + points,
           lastAnswerCorrect: isCorrect,
           streak: isCorrect ? player.streak + 1 : 0,
+          ...presenceAfter(player, record ? "answered" : reason),
         }
       : player,
   );
@@ -456,7 +572,9 @@ export const advancePlayerNow = (
   const lane = state.lanes.find((candidate) =>
     candidate.seats.some((seat) => seat.playerId === playerId),
   );
-  return lane ? advanceSeat(state, lane.id, playerId) : state;
+  // A tap on NEXT is a player at their phone, whatever the clock said about
+  // the question before it.
+  return lane ? advanceSeat(markPresent(state, playerId), lane.id, playerId) : state;
 };
 
 /** Take a seat out of the round — its player is no longer answering. */
@@ -671,6 +789,30 @@ export const laneIsRunning = (lane: MatchupLane): boolean =>
 export const stopRoundInPlace = (state: GameState): GameState => {
   if (state.phase !== GamePhase.PLAYING) return state;
 
+  return {
+    ...retireOpenSeats(state),
+    broadcastRevealing: false,
+    broadcastRevealSecondsLeft: 0,
+  };
+};
+
+/**
+ * Retire every seat still in the round, without scoring what it was on.
+ *
+ * The other way a round ends with a seat still open: everybody the room was
+ * waiting on is through, and the only clocks left belong to players who are
+ * away. Their round stops where it stands, on the same terms as an early
+ * finish from the desk — nothing they did not get to is held against them.
+ */
+export const retireOpenSeats = (state: GameState): GameState => {
+  if (
+    state.lanes.every((lane) =>
+      lane.seats.every((seat) => seat.status === LaneStatus.DONE),
+    )
+  ) {
+    return state;
+  }
+
   const questionCount = state.questionsQueue.length;
 
   return {
@@ -692,8 +834,6 @@ export const stopRoundInPlace = (state: GameState): GameState => {
             },
       ),
     })),
-    broadcastRevealing: false,
-    broadcastRevealSecondsLeft: 0,
   };
 };
 
@@ -727,7 +867,7 @@ export const openBroadcastRevealIfDue = (state: GameState): GameState => {
   if (state.broadcastRevealing || state.questionsQueue.length === 0) return state;
 
   const index = broadcastIndex(state);
-  if (!everyLaneCompleted(state.lanes, index)) return state;
+  if (!everyLaneCompleted(state.lanes, index, awayIds(state))) return state;
 
   return {
     ...state,
@@ -827,9 +967,16 @@ export const roundIsComplete = (state: GameState): boolean => {
   // No matches at all means nobody is playing this round; there is nothing for
   // the room's screen to catch up on either.
   if (state.lanes.length === 0) return true;
-  if (!state.lanes.every((lane) => laneStatus(lane) === LaneStatus.DONE)) {
-    return false;
-  }
+  // Everybody the room is waiting on has to be done. A seat whose player is
+  // away does not hold the round open; it is retired when the round is
+  // settled (`retireOpenSeats`).
+  const away = awayIds(state);
+  const stillPlaying = state.lanes.some((lane) =>
+    lane.seats.some(
+      (seat) => seat.status !== LaneStatus.DONE && !away.has(seat.playerId),
+    ),
+  );
+  if (stillPlaying) return false;
   if (state.questionsQueue.length === 0) return true;
 
   return (

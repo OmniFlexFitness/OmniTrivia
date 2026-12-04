@@ -1,5 +1,12 @@
 import { GamePhase, GameState, Player } from "../types";
-import { buildFirstRound, enterRound, openingOptions } from "./bracket";
+import {
+  buildFirstRound,
+  enterRound,
+  fieldIsHeldFor,
+  matchNumberOf,
+  matchOpensWith,
+  openingOptions,
+} from "./bracket";
 
 /**
  * Somebody who turns up after START GAME.
@@ -68,6 +75,10 @@ const redrawOpening = (state: GameState): GameState => {
  *   and the next draw is on the screen) they go straight into that draw.
  * - **During a round** they are marked as entering and go into the next
  *   draw the moment it is made, so the round in play is not disturbed.
+ * - **In match play** the field is held for a whole match, so anywhere but
+ *   the round that opens one they are marked as entering and go into the
+ *   draw for the next match's first round. In the last match there is no
+ *   next one, and the answer is no.
  * - **A game with no bracket** — one player, until now — simply takes them,
  *   and on round one's wheel that is a bracket for the first time.
  */
@@ -99,6 +110,21 @@ export const admit = (
 
   if (prev.phase === GamePhase.LOBBY || prev.bracket.length === 0) {
     return { state: patch(intoField), reason: null };
+  }
+
+  // Match play holds the field for a whole match: the only way in is the
+  // round that opens the next one. Until then they wait, marked as entering,
+  // and `finishRound` deals them in when that draw is made.
+  const joinsRound =
+    prev.phase === GamePhase.CATEGORY_SELECT ? prev.currentRound : prev.currentRound + 1;
+  if (fieldIsHeldFor(prev, joinsRound)) {
+    const opensNext = matchOpensWith(matchNumberOf(joinsRound) + 1);
+    return opensNext > prev.totalRounds
+      ? {
+          state: prev,
+          reason: `The field is held for the whole of a match, and this is the last match of the game — ${player.name} cannot be dealt into it.`,
+        }
+      : { state: patch({ entering: true }), reason: null };
   }
 
   if (prev.phase === GamePhase.PLAYING) {

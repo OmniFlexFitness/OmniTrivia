@@ -26,10 +26,12 @@ import { wheelCategories } from "./wheel";
 import {
   answerBy,
   answersForQuestion,
+  awayIds,
   broadcastIndex,
   everyLaneCompleted,
   laneCompletedCount,
   laneHasCompleted,
+  laneIsWaitedOn,
   laneStatus,
   seatCompletedCount,
 } from "./lanes";
@@ -398,6 +400,11 @@ const toPublicPlayer = (player: Player, midMatch: boolean): PublicPlayer => ({
   wildcardUsed: player.wildcardUsed,
   benched: player.benched,
   entering: player.entering,
+  // Not a verdict: it says a clock ran out twice, which the player's own
+  // phone has already told them. Published so the desk's remote can show who
+  // the room has stopped waiting for, and so that phone can say how to come
+  // back.
+  ...(player.inactive ? { inactive: true } : {}),
 });
 
 /**
@@ -492,6 +499,24 @@ const toPublicLane = (lane: MatchupLane, state: GameState): PublicLane => {
  */
 export const seatsOf = (lane: PublicLane): PublicSeat[] => lane.seats ?? [];
 
+/**
+ * The players a room is not waiting on, read off a snapshot: `awayIds` for
+ * the screens that never see the game state. The same rule, so the projector,
+ * a phone and the remote count the room exactly as the host window does —
+ * everybody marked away, unless that is every seat in the round, in which
+ * case nobody is skipped.
+ */
+export const publicAwayIds = (
+  snapshot: Pick<BroadcastSnapshot, "players" | "lanes">,
+): ReadonlySet<string> => {
+  const away = new Set(
+    snapshot.players.filter((player) => player.inactive).map((player) => player.id),
+  );
+  if (away.size === 0) return away;
+  const seats = snapshot.lanes.flatMap(seatsOf);
+  return seats.some((seat) => !away.has(seat.playerId)) ? away : new Set<string>();
+};
+
 /** The likes this game has collected, ready for a phone or a projector. */
 const toPublicLikes = (state: GameState): PublicCategoryLike[] =>
   state.categoryLikes
@@ -566,12 +591,15 @@ export const buildSnapshot = (
   const questionsInRound = state.questionsQueue.length;
   const roomIndex = broadcastIndex(state);
   const roomQuestion = state.questionsQueue[roomIndex] ?? null;
+  // Players who have gone away are not waited on, so they are in none of the
+  // room's counts: not the lock-in, not the clock, not "still answering".
+  const away = awayIds(state);
   // Everyone is through the question the room is showing. That is all the
   // room is told about it until the round is over.
   const roomLockedIn =
     state.phase === GamePhase.PLAYING &&
     state.broadcastRevealing &&
-    everyLaneCompleted(state.lanes, roomIndex);
+    everyLaneCompleted(state.lanes, roomIndex, away);
 
   /* --- the answer key, once there is nobody left to spoil --- */
   const roundOver =
@@ -609,9 +637,12 @@ export const buildSnapshot = (
   const seatsOnRoomQuestion = state.lanes.flatMap((lane) =>
     lane.seats.filter(
       (seat) =>
-        seat.status === LaneStatus.ANSWERING && seat.questionIndex === roomIndex,
+        seat.status === LaneStatus.ANSWERING &&
+        seat.questionIndex === roomIndex &&
+        !away.has(seat.playerId),
     ),
   );
+  const lanesWaitedOn = state.lanes.filter((lane) => laneIsWaitedOn(lane, away));
 
   return {
     version: SNAPSHOT_VERSION,
@@ -630,6 +661,7 @@ export const buildSnapshot = (
     qualifyingRounds: state.qualifyingRounds,
     roundRobin: state.roundRobin,
     freeForAll: state.freeForAll,
+    matchPlay: state.freeForAll && state.matchPlay,
     botsEnabled: state.botsEnabled,
     theme: state.theme,
     hostAnswering: state.hostAnsweringEnabled,
@@ -655,10 +687,10 @@ export const buildSnapshot = (
     revealSecondsLeft: state.broadcastRevealSecondsLeft,
     autoAdvance: state.autoAdvance,
 
-    lanesCompleted: state.lanes.filter((lane) =>
-      laneHasCompleted(lane, roomIndex),
+    lanesCompleted: lanesWaitedOn.filter((lane) =>
+      laneHasCompleted(lane, roomIndex, away),
     ).length,
-    lanesInPlay: state.lanes.length,
+    lanesInPlay: lanesWaitedOn.length,
     lanes: state.lanes.map((lane) => toPublicLane(lane, state)),
 
     activePlayerIds: answeringRoster(

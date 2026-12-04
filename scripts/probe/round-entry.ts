@@ -19,21 +19,28 @@ import {
   Question,
   QuestionType,
 } from "../../src/types";
-import { REVEAL_DURATION, TIMER_DURATION } from "../../src/constants";
+import {
+  INACTIVE_AFTER_MISSES,
+  REVEAL_DURATION,
+  TIMER_DURATION,
+} from "../../src/constants";
 import {
   FINAL_QUESTION_MULTIPLIER,
   advancePlayerNow,
+  awayIds,
   buildRoundLanes,
   closeLaneQuestion,
   laneStatus,
   questionMultiplier,
   recordLaneAnswer,
+  retireOpenSeats,
   roundIsComplete,
   seatForPlayer,
+  setPlayerInactive,
   stopRoundInPlace,
   tickRound,
 } from "../../src/services/lanes";
-import { buildSnapshot } from "../../src/services/snapshot";
+import { buildSnapshot, publicAwayIds } from "../../src/services/snapshot";
 import { parseImportDataWithReport } from "../../src/services/importService";
 import {
   playableRounds,
@@ -889,6 +896,273 @@ check(
   check(
     "a game with no bracket has no Redemption Table",
     buildRoundLanes(noBracket).every((lane) => !lane.redemption),
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 12. A player who has stopped playing does not hold the room
+ *
+ * The big screen trails the slowest seat, so a phone left face-down on a
+ * table used to be the slowest seat on every question: a full clock, each
+ * time, with the host looking at "1 still answering" and knowing nobody was.
+ * Two questions in a row left to run out marks that player away, and nothing
+ * that waits for the field waits for them after that. What it must not do is
+ * take anything from them, or skip a room that has simply all gone quiet.
+ * ------------------------------------------------------------------ */
+
+{
+  const who = (state: GameState, id: string) => state.players.find((p) => p.id === id)!;
+  const tickUntil = (
+    from: GameState,
+    done: (state: GameState) => boolean,
+    limit = 400,
+  ): { state: GameState; ticks: number } => {
+    let next = from;
+    let ticks = 0;
+    while (!done(next) && ticks < limit) {
+      next = tickRound(next);
+      ticks += 1;
+    }
+    return { state: next, ticks };
+  };
+  /** Answer every question the moment it is dealt. */
+  const playThrough = (from: GameState, ids: string[]): GameState => {
+    let next = from;
+    for (const id of ids) {
+      for (let q = 0; q < questions.length; q++) {
+        next = recordLaneAnswer(next, id, 0);
+        next = advancePlayerNow(next, id);
+      }
+    }
+    return next;
+  };
+
+  // Ada, Cy and Di play the whole round. Bo's phone is on the table.
+  const quiet = playThrough(baseState(), ["p1", "p3", "p4"]);
+  check(
+    "with one player not answering, the round is held open — the wait this fixes",
+    !roundIsComplete(quiet) && awayIds(quiet).size === 0,
+  );
+
+  const first = tickUntil(quiet, (state) => (who(state, "p2").missedInRow ?? 0) === 1);
+  check(
+    "one question left to run out is not enough to be marked away",
+    first.ticks === TIMER_DURATION && !who(first.state, "p2").inactive,
+    `${first.ticks} ticks`,
+  );
+
+  const second = tickUntil(first.state, (state) => Boolean(who(state, "p2").inactive));
+  check(
+    `${INACTIVE_AFTER_MISSES} in a row and they are away`,
+    who(second.state, "p2").inactive === true &&
+      who(second.state, "p2").missedInRow === INACTIVE_AFTER_MISSES &&
+      second.ticks === REVEAL_DURATION + TIMER_DURATION,
+    `${second.ticks} ticks after the first miss`,
+  );
+  check(
+    "only they are — the players who answered are not",
+    ["p1", "p3", "p4"].every((id) => !who(second.state, id).inactive) &&
+      [...awayIds(second.state)].join() === "p2",
+  );
+
+  const ended = tickUntil(second.state, roundIsComplete, 60);
+  check(
+    "the round ends without them — nobody sits through their last clock",
+    roundIsComplete(ended.state) &&
+      ended.ticks <= 2 * REVEAL_DURATION + 2 &&
+      ended.ticks < TIMER_DURATION,
+    `${ended.ticks} ticks after they were marked away; their clock alone is ${TIMER_DURATION}`,
+  );
+  check(
+    "their seat is still open when it does: away is not out",
+    seat(ended.state, "p2")?.status !== LaneStatus.DONE,
+    `Bo is ${seat(ended.state, "p2")?.status} on Q${(seat(ended.state, "p2")?.questionIndex ?? 0) + 1}`,
+  );
+
+  const retired = retireOpenSeats(ended.state);
+  check(
+    "settling the round retires the open seat without scoring the question it was on",
+    retired.lanes.every((lane) => laneStatus(lane) === LaneStatus.DONE) &&
+      retired.players === ended.state.players &&
+      seat(retired, "p2")?.questionIndex === questions.length,
+  );
+  check(
+    "a round with every seat already done is left exactly as it is",
+    retireOpenSeats(retired) === retired,
+  );
+
+  /* --- coming back --- */
+
+  // Bo picks the phone up while marked away, on the "locked in" beat.
+  const tapped = advancePlayerNow(second.state, "p2");
+  check(
+    "tapping NEXT brings an away player straight back",
+    who(tapped, "p2").inactive === false &&
+      who(tapped, "p2").missedInRow === 0 &&
+      seat(tapped, "p2")?.status === LaneStatus.ANSWERING,
+  );
+  const heldAgain = tickUntil(tapped, roundIsComplete, TIMER_DURATION - 1);
+  check(
+    "and the room waits on them again",
+    !roundIsComplete(heldAgain.state) && awayIds(heldAgain.state).size === 0,
+  );
+
+  // ...or just answers the question in front of them.
+  const onNext = tickUntil(
+    second.state,
+    (state) => seat(state, "p2")?.status === LaneStatus.ANSWERING,
+  ).state;
+  const answered = recordLaneAnswer(onNext, "p2", 0);
+  check(
+    "so does answering — and the answer scores like any other",
+    who(onNext, "p2").inactive === true &&
+      who(answered, "p2").inactive === false &&
+      who(answered, "p2").missedInRow === 0 &&
+      who(answered, "p2").roundScore > who(onNext, "p2").roundScore,
+    `Bo has ${who(answered, "p2").roundScore}`,
+  );
+
+  /* --- what does not count --- */
+
+  // Nobody answers question one; Bo answers question two; everybody lets
+  // question three go. Bo has missed two, but not two in a row.
+  let onOff = tickUntil(baseState(), (state) => (who(state, "p2").missedInRow ?? 0) === 1).state;
+  onOff = tickUntil(onOff, (state) => seat(state, "p2")?.status === LaneStatus.ANSWERING).state;
+  onOff = recordLaneAnswer(onOff, "p2", 0);
+  onOff = tickUntil(onOff, (state) => (who(state, "p2").missedInRow ?? 0) === 1).state;
+  check(
+    "a miss, an answer and a miss is not two in a row",
+    !who(onOff, "p2").inactive &&
+      who(onOff, "p2").missedInRow === 1 &&
+      who(onOff, "p1").inactive === true,
+  );
+
+  // The host closes a table's question twice running.
+  let closed = baseState();
+  closed = closeLaneQuestion(closed, closed.lanes[0].id);
+  closed = tickUntil(closed, (state) => seat(state, "p1")?.status === LaneStatus.ANSWERING).state;
+  closed = closeLaneQuestion(closed, closed.lanes[0].id);
+  check(
+    "a question the host closed is not a miss — the desk ended it, not the player",
+    ["p1", "p2"].every((id) => !who(closed, id).inactive && !who(closed, id).missedInRow) &&
+      seat(closed, "p1")?.questionIndex === 1,
+  );
+
+  // A bot that never answers is still never away.
+  const botBase = baseState();
+  const withBot: GameState = {
+    ...botBase,
+    players: botBase.players.map((p) => (p.id === "p2" ? { ...p, isBot: true } : p)),
+  };
+  const botRun = tickUntil(withBot, (state) => Boolean(who(state, "p1").inactive)).state;
+  check(
+    "bots are never marked away, by the count or by hand",
+    !who(botRun, "p2").inactive &&
+      who(botRun, "p1").inactive === true &&
+      setPlayerInactive(botRun, "p2", true) === botRun,
+  );
+
+  /* --- a room that has all gone quiet --- */
+
+  const all = tickUntil(baseState(), (state) => state.players.every((p) => p.inactive));
+  check(
+    "when everybody in the round is away, nobody is skipped — there is no one to move on for",
+    awayIds(all.state).size === 0 &&
+      !roundIsComplete(all.state) &&
+      publicAwayIds(buildSnapshot(all.state, "p1")).size === 0,
+  );
+  const natural = tickUntil(all.state, roundIsComplete, 200);
+  check(
+    "that round runs its full course, every seat to the end",
+    roundIsComplete(natural.state) &&
+      natural.state.lanes.every((lane) => laneStatus(lane) === LaneStatus.DONE) &&
+      natural.ticks >= TIMER_DURATION,
+    `${natural.ticks} more ticks`,
+  );
+
+  /* --- the host's own switch --- */
+
+  let manual = baseState();
+  for (const id of ["p1", "p3", "p4"]) manual = recordLaneAnswer(manual, id, 0);
+  const beforeMark = buildSnapshot(manual, "p1");
+  manual = setPlayerInactive(manual, "p2", true);
+  const afterMark = buildSnapshot(manual, "p1");
+  check(
+    "MARK AWAY on the last holdout lets the big screen move on at once",
+    !beforeMark.roomLockedIn &&
+      afterMark.roomLockedIn &&
+      manual.broadcastRevealing &&
+      who(manual, "p2").inactive === true,
+  );
+  check(
+    "every screen is told who is away, and nobody else is flagged",
+    afterMark.players.find((p) => p.id === "p2")?.inactive === true &&
+      afterMark.players.filter((p) => p.inactive).length === 1 &&
+      [...publicAwayIds(afterMark)].join() === "p2" &&
+      beforeMark.players.every((p) => !p.inactive),
+  );
+  check(
+    "marking somebody away takes nothing from them",
+    seat(manual, "p2")?.status === LaneStatus.ANSWERING &&
+      who(manual, "p2").score === 0 &&
+      who(manual, "p2").eliminated !== true,
+  );
+  const broughtBack = setPlayerInactive(manual, "p2", false);
+  check(
+    "BRING BACK undoes it, with a clean count",
+    who(broughtBack, "p2").inactive === false && who(broughtBack, "p2").missedInRow === 0,
+  );
+  check(
+    "a player who is not in the game, or already as asked, changes nothing",
+    setPlayerInactive(manual, "nobody", true) === manual &&
+      setPlayerInactive(manual, "p2", true) === manual,
+  );
+
+  /* --- a free-for-all: every player a seat of their own --- */
+
+  const soloBase = baseState();
+  const soloState: GameState = {
+    ...soloBase,
+    freeForAll: true,
+    bracket: [
+      {
+        roundNumber: 1,
+        resolved: false,
+        matchups: players.map((p, index) => ({
+          id: `r1-ffa${index + 1}`,
+          roundNumber: 1,
+          bracket: "freeForAll" as const,
+          playerAId: p.id,
+          playerBId: null,
+          winnerId: null,
+          scoreA: null,
+          scoreB: null,
+          tiebreak: null,
+        })),
+      },
+    ],
+  };
+  let solo: GameState = { ...soloState, lanes: buildRoundLanes(soloState) };
+  solo = recordLaneAnswer(solo, "p1", 0);
+  solo = recordLaneAnswer(solo, "p3", 0);
+  const soloBefore = buildSnapshot(solo, "p1");
+  solo = setPlayerInactive(solo, "p2", true);
+  const soloAway = buildSnapshot(solo, "p1");
+  check(
+    "the big screen's count drops an away player: 2 of 4 through becomes 2 of 3",
+    solo.lanes.length === 4 &&
+      soloBefore.lanesCompleted === 2 &&
+      soloBefore.lanesInPlay === 4 &&
+      soloAway.lanesCompleted === 2 &&
+      soloAway.lanesInPlay === 3 &&
+      !soloAway.roomLockedIn,
+    `${soloBefore.lanesCompleted}/${soloBefore.lanesInPlay} -> ${soloAway.lanesCompleted}/${soloAway.lanesInPlay}`,
+  );
+  solo = recordLaneAnswer(solo, "p4", 0);
+  const soloLocked = buildSnapshot(solo, "p1");
+  check(
+    "and the room is locked in when the last player it is waiting on answers",
+    soloLocked.roomLockedIn && soloLocked.lanesCompleted === 3 && soloLocked.lanesInPlay === 3,
   );
 }
 

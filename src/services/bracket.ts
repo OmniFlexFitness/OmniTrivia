@@ -6,7 +6,12 @@ import {
   Matchup,
   Player,
 } from "../types";
-import { FINAL_BEST_OF, PLACE_MULTIPLIERS, WIN_MULTIPLIER } from "../constants";
+import {
+  FINAL_BEST_OF,
+  MATCH_ROUNDS,
+  PLACE_MULTIPLIERS,
+  WIN_MULTIPLIER,
+} from "../constants";
 
 /**
  * The bracket for a room of players: single elimination, or double
@@ -1212,6 +1217,238 @@ export const roundPlacings = (round: BracketRound | undefined): RoundPlacing[] =
     }))
     .sort((a, b) => b.points - a.points);
 
+/* ------------------------------------------------------------------ *
+ * Match play
+ *
+ * The option that pairs with a free-for-all. The rounds are grouped, in the
+ * order they are played, into matches of MATCH_ROUNDS categories: rounds 1–3
+ * are match one, 4–6 match two, and so on. A game whose rounds do not divide
+ * evenly ends on a shorter match rather than throwing categories away.
+ *
+ * Everybody starts a match level. A match's score is what a player made in
+ * its rounds — the points answered and the placement bonuses on top — and the
+ * best score wins the match. The night goes to whoever won the most matches.
+ *
+ * Nothing new is stored for any of this. A settled free-for-all round already
+ * records every player's points and bonus, and the snapshot already publishes
+ * the rounds, so every screen works a match out from the same rounds with
+ * the same functions and none of them can disagree about who won.
+ * ------------------------------------------------------------------ */
+
+/** Which match a round belongs to, counting from one. */
+export const matchNumberOf = (roundNumber: number): number =>
+  Math.max(1, Math.ceil(roundNumber / MATCH_ROUNDS));
+
+/** The first round of a match. */
+export const matchOpensWith = (matchNumber: number): number =>
+  (Math.max(1, matchNumber) - 1) * MATCH_ROUNDS + 1;
+
+/** The last round of a match — earlier than a full match if the rounds run out. */
+export const matchClosesWith = (matchNumber: number, totalRounds: number): number =>
+  Math.min(Math.max(1, matchNumber) * MATCH_ROUNDS, Math.max(1, totalRounds));
+
+/** Does this round open a match? The one moment the field can change. */
+export const isMatchOpener = (roundNumber: number): boolean =>
+  (roundNumber - 1) % MATCH_ROUNDS === 0;
+
+/** Does this round decide its match? */
+export const isMatchCloser = (roundNumber: number, totalRounds: number): boolean =>
+  roundNumber >= matchClosesWith(matchNumberOf(roundNumber), totalRounds);
+
+/** Where in its match a round sits: category 1, 2 or 3. */
+export const categoryOfMatch = (roundNumber: number): number =>
+  ((Math.max(1, roundNumber) - 1) % MATCH_ROUNDS) + 1;
+
+/** How many categories a match is played over. */
+export const matchLength = (matchNumber: number, totalRounds: number): number =>
+  Math.max(0, matchClosesWith(matchNumber, totalRounds) - matchOpensWith(matchNumber) + 1);
+
+/** How many matches a game of this many rounds is. */
+export const matchCountFor = (totalRounds: number): number =>
+  Math.max(0, Math.ceil(totalRounds / MATCH_ROUNDS));
+
+/** The settled rounds of one match, in the order they were played. */
+export const roundsOfMatch = (
+  rounds: BracketRound[],
+  matchNumber: number,
+): BracketRound[] => {
+  const first = matchOpensWith(matchNumber);
+  return rounds
+    .filter(
+      (round) =>
+        round.resolved &&
+        isFreeForAllRound(round) &&
+        round.roundNumber >= first &&
+        round.roundNumber < first + MATCH_ROUNDS,
+    )
+    .sort((a, b) => a.roundNumber - b.roundNumber);
+};
+
+/** One player's line in a match. */
+export interface MatchRow {
+  playerId: string;
+  /** The match score: every category's points and bonuses. */
+  score: number;
+  /** The points answered, before any placement bonus. */
+  points: number;
+  /**
+   * What each category of the match was worth to this player, bonus included,
+   * in the order played. Null for a category they were not in the field for.
+   */
+  categories: (number | null)[];
+  /** How often they placed 1st, 2nd and 3rd in the match's rounds. */
+  places: number[];
+}
+
+/**
+ * A match as a ranked table: best score first, over the rounds of it that
+ * have been settled so far.
+ *
+ * Ties go to more round wins inside the match, then more 2nds, then more
+ * 3rds, then more points answered, then the order the match's first round
+ * was drawn in — never to a coin flip, the same as every other standing in
+ * the game.
+ */
+export const matchTable = (rounds: BracketRound[], matchNumber: number): MatchRow[] => {
+  const played = roundsOfMatch(rounds, matchNumber);
+  const rows = new Map<string, MatchRow>();
+  const order: string[] = [];
+
+  played.forEach((round, index) =>
+    round.matchups.forEach((seat) => {
+      if (!rows.has(seat.playerAId)) {
+        order.push(seat.playerAId);
+        rows.set(seat.playerAId, {
+          playerId: seat.playerAId,
+          score: 0,
+          points: 0,
+          categories: played.map(() => null),
+          places: PLACE_MULTIPLIERS.map(() => 0),
+        });
+      }
+      const row = rows.get(seat.playerAId)!;
+      const points = seat.scoreA ?? 0;
+      const bonus = seat.winBonus ?? 0;
+      row.points += points;
+      row.score += points + bonus;
+      row.categories[index] = points + bonus;
+      if (seat.place) row.places[seat.place - 1] += 1;
+    }),
+  );
+
+  const drawn = new Map(order.map((id, index) => [id, index]));
+  const byPlaces = (a: MatchRow, b: MatchRow) => {
+    for (let i = 0; i < PLACE_MULTIPLIERS.length; i++) {
+      const gap = b.places[i] - a.places[i];
+      if (gap !== 0) return gap;
+    }
+    return 0;
+  };
+
+  return [...rows.values()].sort(
+    (a, b) =>
+      b.score - a.score ||
+      byPlaces(a, b) ||
+      b.points - a.points ||
+      (drawn.get(a.playerId) ?? 0) - (drawn.get(b.playerId) ?? 0),
+  );
+};
+
+/**
+ * Has a match been decided?
+ *
+ * Yes once its last round is settled. With no `totalRounds` the night is
+ * over and nothing more will be played, so a match cut short stands on the
+ * rounds it got — the same way a final series cut short goes to whoever is
+ * ahead in it.
+ */
+export const matchIsDecided = (
+  rounds: BracketRound[],
+  matchNumber: number,
+  totalRounds?: number,
+): boolean => {
+  const played = roundsOfMatch(rounds, matchNumber);
+  if (played.length === 0) return false;
+  if (totalRounds === undefined) return true;
+  return (
+    played[played.length - 1].roundNumber >= matchClosesWith(matchNumber, totalRounds)
+  );
+};
+
+/**
+ * Who won a match: the top of its table. Nobody, if nobody scored in it — a
+ * match of phones left on tables has no winner — or while it is still being
+ * played.
+ */
+export const matchWinnerId = (
+  rounds: BracketRound[],
+  matchNumber: number,
+  totalRounds?: number,
+): string | null => {
+  if (!matchIsDecided(rounds, matchNumber, totalRounds)) return null;
+  const top = matchTable(rounds, matchNumber)[0];
+  return top && top.score > 0 ? top.playerId : null;
+};
+
+/** The matches a game has at least started, by number. */
+export const matchesPlayed = (rounds: BracketRound[]): number[] => [
+  ...new Set(
+    rounds
+      .filter((round) => round.resolved && isFreeForAllRound(round))
+      .map((round) => matchNumberOf(round.roundNumber)),
+  ),
+].sort((a, b) => a - b);
+
+/**
+ * Matches won, by player. Pass `totalRounds` mid-game to count only the
+ * matches that are finished; leave it out once the night is over.
+ */
+export const matchWins = (
+  rounds: BracketRound[],
+  totalRounds?: number,
+): Map<string, number> => {
+  const wins = new Map<string, number>();
+  matchesPlayed(rounds).forEach((matchNumber) => {
+    const winner = matchWinnerId(rounds, matchNumber, totalRounds);
+    if (winner) wins.set(winner, (wins.get(winner) ?? 0) + 1);
+  });
+  return wins;
+};
+
+/**
+ * A match-play night's standings: most matches won first. Level on matches,
+ * it falls back to the free-for-all's own order — the highest total across
+ * the whole night, then round places, then points answered, then the draw.
+ */
+export const matchPlayStandings = <T extends StandingLike>(
+  players: T[],
+  rounds: BracketRound[],
+  totalRounds?: number,
+): T[] => {
+  const wins = matchWins(rounds, totalRounds);
+  const byTotal = freeForAllStandings(players, rounds);
+  const rank = new Map(byTotal.map((player, index) => [player.id, index]));
+
+  return [...byTotal].sort(
+    (a, b) =>
+      Number(Boolean(a.benched)) - Number(Boolean(b.benched)) ||
+      (wins.get(b.id) ?? 0) - (wins.get(a.id) ?? 0) ||
+      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0),
+  );
+};
+
+/**
+ * Is the field held for the round somebody would be dealt into?
+ *
+ * In match play the same pool plays a whole match, so the only round a
+ * player can enter on is one that opens a match.
+ */
+export const fieldIsHeldFor = (
+  state: { freeForAll?: boolean; matchPlay?: boolean },
+  roundNumber: number,
+): boolean =>
+  Boolean(state.freeForAll && state.matchPlay) && !isMatchOpener(roundNumber);
+
 /** A side that would hand out a genuine bye: odd, and more than a lone player. */
 const owesBye = (ids: string[]): boolean => ids.length >= 3 && ids.length % 2 === 1;
 
@@ -1679,7 +1916,9 @@ export const rankStanding = <T extends StandingLike>(
  * screen decides nothing. `format` is the game's own, for a game ended
  * before a round was played — with no rounds left to read it from.
  *
- * - **A free-for-all** goes to the top of its standings.
+ * - **A free-for-all** goes to the top of its standings — in match play,
+ *   to whoever won the most matches, with a match cut short counted on the
+ *   rounds it got.
  * - **A round robin** goes to the top of its standings.
  * - **A bracket** goes to the leader among the players still standing:
  *   somebody nobody has beaten ahead of somebody in the loser's bracket, then
@@ -1690,9 +1929,14 @@ export const championAtEnd = <T extends StandingLike>(
   players: T[],
   rounds: BracketRound[],
   format: GameFormat = formatOfRounds(rounds),
+  options: { matchPlay?: boolean } = {},
 ): string | null => {
   if (format === "freeForAll") {
-    return freeForAllStandings(players, rounds)[0]?.id ?? null;
+    return (
+      (options.matchPlay
+        ? matchPlayStandings(players, rounds)
+        : freeForAllStandings(players, rounds))[0]?.id ?? null
+    );
   }
   if (format === "roundRobin") {
     return roundRobinStandings(players, rounds)[0]?.id ?? null;
@@ -1754,11 +1998,14 @@ export const podium = <T extends StandingLike>(
   rounds: BracketRound[],
   championId: string | null,
   format: GameFormat = formatOfRounds(rounds),
+  options: { matchPlay?: boolean } = {},
 ): Podium => {
   if (format === "roundRobin" || format === "freeForAll") {
     const ranked =
       format === "freeForAll"
-        ? freeForAllStandings(players, rounds)
+        ? options.matchPlay
+          ? matchPlayStandings(players, rounds)
+          : freeForAllStandings(players, rounds)
         : roundRobinStandings(players, rounds);
     // The champion the game already called stays champion, even if a screen
     // is a beat behind on the scores.
