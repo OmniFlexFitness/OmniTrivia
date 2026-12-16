@@ -1,0 +1,235 @@
+{
+  "$comment": "The design of the OmniTrivia practice Ontology, written down so it can be read, reviewed and checked against the seed files (node foundry/scripts/check-seed.mjs). This is this project's own format. Foundry does not import it: the object types, links and actions are built by hand in Pipeline Builder and Ontology Manager, following foundry/docs/04-build-runbook.md.",
+  "version": 1,
+  "objectTypes": [
+    {
+      "apiName": "TriviaCategory",
+      "displayName": "Category",
+      "pluralDisplayName": "Categories",
+      "description": "A subject a round is played on: one slice of the wheel.",
+      "dataset": "categories.csv",
+      "data": "real",
+      "primaryKey": "categoryId",
+      "titleKey": "name",
+      "properties": [
+        { "apiName": "categoryId", "column": "category_id", "type": "String", "description": "The category's name as a slug, the way the app's categoryIdFor makes one." },
+        { "apiName": "name", "column": "name", "type": "String" },
+        { "apiName": "icon", "column": "icon", "type": "String", "description": "Emoji. Blank unless the name is one of the ten built-in categories." },
+        { "apiName": "color", "column": "color", "type": "String", "description": "A Tailwind class such as bg-green-500. Blank unless built in." },
+        { "apiName": "isBuiltIn", "column": "is_built_in", "type": "Boolean" },
+        { "apiName": "questionCount", "column": "question_count", "type": "Integer" }
+      ]
+    },
+    {
+      "apiName": "TriviaQuestion",
+      "displayName": "Question",
+      "pluralDisplayName": "Questions",
+      "description": "One question of the bank, answer key included.",
+      "dataset": "questions.csv",
+      "data": "real",
+      "primaryKey": "questionId",
+      "titleKey": "questionText",
+      "properties": [
+        { "apiName": "questionId", "column": "question_id", "type": "String", "description": "q- and a hash of the category and the wording, so it survives the sheet being re-sorted." },
+        { "apiName": "categoryId", "column": "category_id", "type": "String", "foreignKey": "TriviaCategory" },
+        { "apiName": "categoryName", "column": "category_name", "type": "String" },
+        { "apiName": "questionText", "column": "question_text", "type": "String" },
+        { "apiName": "questionType", "column": "question_type", "type": "String", "description": "One of the app's twelve formats: MULTIPLE_CHOICE, MULTI_SELECT, TRUE_FALSE, TYPE_ANSWER, SLIDER, RANGE, NUMBER, PIN, PUZZLE, MATCH, CATEGORIZE, SCRAMBLE." },
+        { "apiName": "typeWasInferred", "column": "type_was_inferred", "type": "Boolean", "description": "The sheet's type cell was blank and the format was worked out from the row." },
+        { "apiName": "correctAnswer", "column": "correct_answer", "type": "String", "description": "As written in the sheet. Its form depends on the format." },
+        { "apiName": "optionsDisplay", "column": "options_display", "type": "String", "description": "Every option, joined with ' | ', for a table cell." },
+        { "apiName": "optionCount", "column": "option_count", "type": "Integer" },
+        { "apiName": "option1", "column": "option_1", "type": "String" },
+        { "apiName": "option2", "column": "option_2", "type": "String" },
+        { "apiName": "option3", "column": "option_3", "type": "String" },
+        { "apiName": "option4", "column": "option_4", "type": "String" },
+        { "apiName": "option5", "column": "option_5", "type": "String" },
+        { "apiName": "option6", "column": "option_6", "type": "String" },
+        { "apiName": "option7", "column": "option_7", "type": "String" },
+        { "apiName": "option8", "column": "option_8", "type": "String" },
+        { "apiName": "explanation", "column": "explanation", "type": "String" },
+        { "apiName": "hasExplanation", "column": "has_explanation", "type": "Boolean" },
+        { "apiName": "image", "column": "image", "type": "String", "description": "An https link, or world / usa for a built-in map." },
+        { "apiName": "margin", "column": "margin", "type": "String", "description": "none, low, medium, high or maximum. Blank means the format's default." },
+        { "apiName": "unit", "column": "unit", "type": "String" },
+        { "apiName": "timeLimitSeconds", "column": "time_limit_seconds", "type": "Integer", "description": "Only when the sheet sets one." },
+        { "apiName": "clockSeconds", "column": "clock_seconds", "type": "Integer", "description": "What the question actually gets: its own limit, or the format's clock plus reading time." },
+        { "apiName": "textLength", "column": "text_length", "type": "Integer" },
+        { "apiName": "isPlayable", "column": "is_playable", "type": "Boolean", "description": "False when a multiple-choice answer matches none of its options." },
+        { "apiName": "status", "column": "status", "type": "String", "description": "active, flagged or retired. Every row starts active; actions change it.", "editedBy": ["flagQuestion", "clearQuestionFlag", "retireQuestion"] },
+        { "apiName": "source", "column": "source", "type": "String" },
+        { "apiName": "sourceRow", "column": "source_row", "type": "Integer", "description": "The sheet row it was read from, to find it again." },
+        { "apiName": "flagReason", "type": "String", "description": "Why it was flagged. No column: written only by actions.", "editedBy": ["flagQuestion", "clearQuestionFlag"] },
+        { "apiName": "timesAsked", "type": "Integer", "description": "Built in the pipeline from answers: how many distinct rounds asked this question.", "derivedFrom": "answers.csv" },
+        { "apiName": "answerCount", "type": "Integer", "description": "Built in the pipeline from answers: how many answer rows it has, one per player per round. Grows with the size of the room.", "derivedFrom": "answers.csv" },
+        { "apiName": "correctRate", "type": "Double", "description": "Built in the pipeline from answers: share of those answers that were right.", "derivedFrom": "answers.csv" }
+      ]
+    },
+    {
+      "apiName": "TriviaGameNight",
+      "displayName": "Game Night",
+      "pluralDisplayName": "Game Nights",
+      "description": "One game, from the lobby opening to the final places.",
+      "dataset": "game_nights.csv",
+      "data": "synthetic",
+      "primaryKey": "gameNightId",
+      "titleKey": "gameName",
+      "properties": [
+        { "apiName": "gameNightId", "column": "game_night_id", "type": "String" },
+        { "apiName": "gameName", "column": "game_name", "type": "String" },
+        { "apiName": "heldOn", "column": "held_on", "type": "Date" },
+        { "apiName": "format", "column": "format", "type": "String", "description": "bracket, double-elimination, round-robin, free-for-all or match-play. The seed is all free-for-all." },
+        { "apiName": "totalRounds", "column": "total_rounds", "type": "Integer" },
+        { "apiName": "questionsPerRound", "column": "questions_per_round", "type": "Integer" },
+        { "apiName": "playerCount", "column": "player_count", "type": "Integer" },
+        { "apiName": "championPlayerId", "column": "champion_player_id", "type": "String", "foreignKey": "TriviaPlayer" },
+        { "apiName": "championName", "column": "champion_name", "type": "String" },
+        { "apiName": "status", "column": "status", "type": "String", "description": "planned or played.", "editedBy": ["planGameNight"] },
+        { "apiName": "notes", "column": "notes", "type": "String", "editedBy": ["planGameNight", "addGameNightNote"] },
+        { "apiName": "isSynthetic", "column": "is_synthetic", "type": "Boolean" }
+      ]
+    },
+    {
+      "apiName": "TriviaRound",
+      "displayName": "Round",
+      "pluralDisplayName": "Rounds",
+      "description": "One category played in one game night.",
+      "dataset": "rounds.csv",
+      "data": "synthetic",
+      "primaryKey": "roundId",
+      "titleKey": "roundId",
+      "properties": [
+        { "apiName": "roundId", "column": "round_id", "type": "String" },
+        { "apiName": "gameNightId", "column": "game_night_id", "type": "String", "foreignKey": "TriviaGameNight" },
+        { "apiName": "roundNumber", "column": "round_number", "type": "Integer" },
+        { "apiName": "categoryId", "column": "category_id", "type": "String", "foreignKey": "TriviaCategory" },
+        { "apiName": "bracketSide", "column": "bracket_side", "type": "String", "description": "The app's BracketSide: qualifying, winners, losers, final, roundRobin or freeForAll." },
+        { "apiName": "questionCount", "column": "question_count", "type": "Integer" },
+        { "apiName": "isSynthetic", "column": "is_synthetic", "type": "Boolean" }
+      ]
+    },
+    {
+      "apiName": "TriviaPlayer",
+      "displayName": "Player",
+      "pluralDisplayName": "Players",
+      "description": "One seat in one game night. The app knows nobody from one night to the next, so the same person on two nights is two players.",
+      "dataset": "players.csv",
+      "data": "synthetic",
+      "primaryKey": "playerId",
+      "titleKey": "name",
+      "properties": [
+        { "apiName": "playerId", "column": "player_id", "type": "String" },
+        { "apiName": "gameNightId", "column": "game_night_id", "type": "String", "foreignKey": "TriviaGameNight" },
+        { "apiName": "name", "column": "name", "type": "String" },
+        { "apiName": "avatar", "column": "avatar", "type": "String" },
+        { "apiName": "isBot", "column": "is_bot", "type": "Boolean" },
+        { "apiName": "answerPoints", "column": "answer_points", "type": "Integer" },
+        { "apiName": "bonusPoints", "column": "bonus_points", "type": "Integer", "description": "Placement bonuses for finishing a round in the top three." },
+        { "apiName": "finalScore", "column": "final_score", "type": "Integer" },
+        { "apiName": "finalPlace", "column": "final_place", "type": "Integer" },
+        { "apiName": "questionsAnswered", "column": "questions_answered", "type": "Integer" },
+        { "apiName": "questionsCorrect", "column": "questions_correct", "type": "Integer" },
+        { "apiName": "isSynthetic", "column": "is_synthetic", "type": "Boolean" }
+      ]
+    },
+    {
+      "apiName": "TriviaAnswer",
+      "displayName": "Answer",
+      "pluralDisplayName": "Answers",
+      "description": "One player's answer to one question: the app's AnswerRecord, with where it happened.",
+      "dataset": "answers.csv",
+      "data": "synthetic",
+      "primaryKey": "answerId",
+      "titleKey": "answerId",
+      "properties": [
+        { "apiName": "answerId", "column": "answer_id", "type": "String" },
+        { "apiName": "gameNightId", "column": "game_night_id", "type": "String", "foreignKey": "TriviaGameNight" },
+        { "apiName": "roundId", "column": "round_id", "type": "String", "foreignKey": "TriviaRound" },
+        { "apiName": "playerId", "column": "player_id", "type": "String", "foreignKey": "TriviaPlayer" },
+        { "apiName": "questionId", "column": "question_id", "type": "String", "foreignKey": "TriviaQuestion" },
+        { "apiName": "categoryId", "column": "category_id", "type": "String", "foreignKey": "TriviaCategory" },
+        { "apiName": "questionPosition", "column": "question_position", "type": "Integer" },
+        { "apiName": "answered", "column": "answered", "type": "Boolean", "description": "False when the clock ran out." },
+        { "apiName": "isCorrect", "column": "is_correct", "type": "Boolean" },
+        { "apiName": "credit", "column": "credit", "type": "Double", "description": "Share of the question earned: 1 right, 0 wrong, between for a near miss." },
+        { "apiName": "points", "column": "points", "type": "Integer" },
+        { "apiName": "timeLeftSeconds", "column": "time_left_seconds", "type": "Double" },
+        { "apiName": "clockSeconds", "column": "clock_seconds", "type": "Integer" },
+        { "apiName": "isSynthetic", "column": "is_synthetic", "type": "Boolean" }
+      ]
+    }
+  ],
+  "linkTypes": [
+    { "apiName": "categoryQuestions", "from": "TriviaCategory", "to": "TriviaQuestion", "cardinality": "one-to-many", "foreignKey": "TriviaQuestion.categoryId", "names": ["Questions", "Category"] },
+    { "apiName": "categoryRounds", "from": "TriviaCategory", "to": "TriviaRound", "cardinality": "one-to-many", "foreignKey": "TriviaRound.categoryId", "names": ["Rounds", "Category"] },
+    { "apiName": "gameNightRounds", "from": "TriviaGameNight", "to": "TriviaRound", "cardinality": "one-to-many", "foreignKey": "TriviaRound.gameNightId", "names": ["Rounds", "Game Night"] },
+    { "apiName": "gameNightPlayers", "from": "TriviaGameNight", "to": "TriviaPlayer", "cardinality": "one-to-many", "foreignKey": "TriviaPlayer.gameNightId", "names": ["Players", "Game Night"] },
+    { "apiName": "roundQuestions", "from": "TriviaRound", "to": "TriviaQuestion", "cardinality": "many-to-many", "joinDataset": "round_questions.csv", "joinColumns": ["round_id", "question_id"], "names": ["Questions", "Rounds"] },
+    { "apiName": "roundAnswers", "from": "TriviaRound", "to": "TriviaAnswer", "cardinality": "one-to-many", "foreignKey": "TriviaAnswer.roundId", "names": ["Answers", "Round"] },
+    { "apiName": "playerAnswers", "from": "TriviaPlayer", "to": "TriviaAnswer", "cardinality": "one-to-many", "foreignKey": "TriviaAnswer.playerId", "names": ["Answers", "Player"] },
+    { "apiName": "questionAnswers", "from": "TriviaQuestion", "to": "TriviaAnswer", "cardinality": "one-to-many", "foreignKey": "TriviaAnswer.questionId", "names": ["Answers", "Question"] }
+  ],
+  "actionTypes": [
+    {
+      "apiName": "flagQuestion",
+      "displayName": "Flag question",
+      "description": "Mark a question as needing a look: wrong answer, out of date, badly worded.",
+      "parameters": [
+        { "name": "question", "type": "TriviaQuestion" },
+        { "name": "reason", "type": "String", "required": true }
+      ],
+      "rules": ["Modify TriviaQuestion: status = flagged, flagReason = reason"],
+      "submissionCriteria": ["question.status is not retired"]
+    },
+    {
+      "apiName": "clearQuestionFlag",
+      "displayName": "Clear flag",
+      "description": "The question was checked and is fine, or the sheet was fixed.",
+      "parameters": [{ "name": "question", "type": "TriviaQuestion" }],
+      "rules": ["Modify TriviaQuestion: status = active, flagReason = empty"],
+      "submissionCriteria": ["question.status is flagged"]
+    },
+    {
+      "apiName": "retireQuestion",
+      "displayName": "Retire question",
+      "description": "Take a question out of rotation without deleting its history.",
+      "parameters": [{ "name": "question", "type": "TriviaQuestion" }],
+      "rules": ["Modify TriviaQuestion: status = retired"],
+      "submissionCriteria": ["question.status is not retired"]
+    },
+    {
+      "apiName": "planGameNight",
+      "displayName": "Plan game night",
+      "description": "Put a future night on the board.",
+      "parameters": [
+        { "name": "gameName", "type": "String", "required": true },
+        { "name": "heldOn", "type": "Date", "required": true },
+        { "name": "format", "type": "String", "required": true },
+        { "name": "notes", "type": "String" }
+      ],
+      "rules": ["Create TriviaGameNight: gameNightId = generated unique id, status = planned, isSynthetic = false, and the parameters"]
+    },
+    {
+      "apiName": "addGameNightNote",
+      "displayName": "Add note",
+      "description": "What happened on the night that the numbers do not show.",
+      "parameters": [
+        { "name": "gameNight", "type": "TriviaGameNight" },
+        { "name": "notes", "type": "String", "required": true }
+      ],
+      "rules": ["Modify TriviaGameNight: notes = notes"]
+    },
+    {
+      "apiName": "addQuestionToRound",
+      "displayName": "Add question to round",
+      "description": "Line a question up for a round of a planned night. The practice project's one link-editing action.",
+      "parameters": [
+        { "name": "round", "type": "TriviaRound" },
+        { "name": "question", "type": "TriviaQuestion" }
+      ],
+      "rules": ["Add link roundQuestions between round and question"],
+      "submissionCriteria": ["question.status is active"],
+      "phase": 2
+    }
+  ]
+}

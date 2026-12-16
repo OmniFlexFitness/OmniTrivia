@@ -1,0 +1,13 @@
+game_night_id,game_name,held_on,format,total_rounds,questions_per_round,player_count,champion_player_id,champion_name,status,notes,is_synthetic
+gn-2026-09-09,Trivia Night 2026-09-09,2026-09-09,free-for-all,6,5,13,gn-2026-09-09-p05,Static Lynx,played,,true
+gn-2026-09-16,Trivia Night 2026-09-16,2026-09-16,free-for-all,6,5,12,gn-2026-09-16-p02,Echo Finch,played,,true
+gn-2026-09-23,Trivia Night 2026-09-23,2026-09-23,free-for-all,6,5,10,gn-2026-09-23-p03,Static Lynx,played,,true
+gn-2026-09-30,Trivia Night 2026-09-30,2026-09-30,free-for-all,6,5,10,gn-2026-09-30-p04,Captain Trivia,played,,true
+gn-2026-10-07,Trivia Night 2026-10-07,2026-10-07,free-for-all,6,5,13,gn-2026-10-07-p10,Rogue Robin,played,,true
+gn-2026-10-14,Trivia Night 2026-10-14,2026-10-14,free-for-all,6,5,9,gn-2026-10-14-p01,Pixel Panda,played,,true
+gn-2026-10-21,Trivia Night 2026-10-21,2026-10-21,free-for-all,6,5,9,gn-2026-10-21-p04,The Factoid,played,,true
+gn-2026-10-28,Trivia Night 2026-10-28,2026-10-28,free-for-all,6,5,12,gn-2026-10-28-p12,Pixel Panda,played,,true
+gn-2026-11-04,Trivia Night 2026-11-04,2026-11-04,free-for-all,6,5,13,gn-2026-11-04-p07,Pixel Panda,played,,true
+gn-2026-11-11,Trivia Night 2026-11-11,2026-11-11,free-for-all,6,5,11,gn-2026-11-11-p04,Data Otter,played,,true
+gn-2026-11-18,Trivia Night 2026-11-18,2026-11-18,free-for-all,6,5,12,gn-2026-11-18-p12,Pixel Panda,played,,true
+gn-2026-11-25,Trivia Night 2026-11-25,2026-11-25,free-for-all,6,5,14,gn-2026-11-25-p10,Midnight Owl,played,,true
