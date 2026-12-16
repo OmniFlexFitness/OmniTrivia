@@ -1,0 +1,31 @@
+category_id,name,icon,color,is_built_in,question_count
+binge-worthy-tv,Binge-Worthy TV,,,false,123
+book-club,Book Club,,,false,124
+brands-everyday-stuff,Brands & Everyday Stuff,,,false,122
+broadway-musicals,Broadway & Musicals,,,false,121
+current-events,Current Events,,,false,120
+fashion-beauty,Fashion & Beauty,,,false,122
+florida-local,Florida & Local,,,false,129
+food-drink,Food & Drink,,,false,130
+general-knowledge,General Knowledge,,,false,208
+geography,Geography,🌍,bg-blue-500,true,187
+girl-groups-legendary-voices,Girl Groups & Legendary Voices,,,false,124
+health-body,Health & Body,,,false,119
+history,History,📜,bg-yellow-500,true,152
+holidays-traditions,Holidays & Traditions,,,false,123
+internet-culture,Internet Culture,,,false,123
+laws-legal,Laws & Legal,,,false,102
+literature,Literature,📚,bg-indigo-500,true,122
+movies-tv,Movies & TV,,,false,146
+music,Music,🎵,bg-teal-500,true,137
+nature-animals,Nature & Animals,,,false,142
+pop-culture,Pop Culture,🎬,bg-pink-500,true,135
+pop-divas-hitmakers,Pop Divas & Hitmakers,,,false,123
+reality-tv,Reality TV,,,false,122
+rom-coms-teen-movies,Rom-Coms & Teen Movies,,,false,122
+royals-celebrity-icons,Royals & Celebrity Icons,,,false,123
+science,Science,🧬,bg-green-500,true,149
+sports,Sports,⚽,bg-orange-500,true,137
+technology,Technology,,,false,121
+tv-sitcoms,TV Sitcoms,,,false,122
+women-in-sports,Women in Sports,,,false,121
