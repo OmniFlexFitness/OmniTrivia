@@ -62,7 +62,8 @@ One question, answer key included. From the app's `Question`.
   `typeWasInferred`, `isPlayable`.
 - **Curation, Foundry-only:** `status` (`active`, `flagged`, `retired`) and
   `flagReason`. The app has neither. They are what the actions edit.
-- **Play history, built in the pipeline:** `timesAsked`, `correctRate`.
+- **Play history, built in the pipeline:** `timesAsked` (distinct rounds that
+  asked it), `answerCount` (answers given, one per player) and `correctRate`.
 - **Options are eight String properties**, not an Array. An Array is the
   better model, and it is a good second-pass exercise in Pipeline Builder. Eight
   columns load with no transform at all, which matters more on day one.

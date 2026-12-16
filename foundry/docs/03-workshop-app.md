@@ -49,7 +49,7 @@ The host, at a desk, before a night:
 |---|---|---|
 | **Filter List** | `categoryName`, `questionType`, `status`, `isPlayable`, `hasExplanation` | All `TriviaQuestion` objects |
 | **Metric Card** × 4 | Count of questions; count of categories; count where `status = flagged`; count where `hasExplanation = false` | The unfiltered set, so the totals do not move with the filters |
-| **Object Table** | `questionText`, `categoryName`, `questionType`, `status`, `timesAsked`, `correctRate` | The filtered set |
+| **Object Table** | `questionText`, `categoryName`, `questionType`, `status`, `timesAsked`, `answerCount`, `correctRate` | The filtered set |
 | **Object View** (or a property list) | The selected question in full | The table's selection |
 | **Button Group** | *Flag question*, *Clear flag*, *Retire question*, each with the selected question passed in | The table's selection |
 | **XY Chart** | Bar chart: count of questions by `categoryName`, segmented by `questionType` | The filtered set |

@@ -60,10 +60,13 @@ One pipeline in [Pipeline Builder](https://www.palantir.com/docs/foundry/buildin
       to Double, `held_on` to Date.
 - [ ] **Rename columns** to the property names (`question_id` → `questionId`),
       or let the object type's property mapping do it.
-- [ ] **Build the play history.** Aggregate `answers` by `question_id`: count
-      of rows as `timesAsked`, mean of `is_correct` as `correctRate`. Left-join
-      that onto `questions`. Most questions have never been asked: leave
-      their `timesAsked` at 0 and `correctRate` empty.
+- [ ] **Build the play history.** Aggregate `answers` by `question_id`:
+      count of **distinct `round_id`** as `timesAsked`, count of rows as
+      `answerCount`, mean of `is_correct` as `correctRate`. `answers` has one
+      row per player, so a count of rows is the size of the room, not how often
+      the question came up. Left-join that onto `questions`. Most questions
+      have never been asked: leave their `timesAsked` and `answerCount` at 0
+      and `correctRate` empty.
 - [ ] Add an **object type output** for each of the six object types
       ([add an Ontology output](https://www.palantir.com/docs/foundry/pipeline-builder/outputs-add-ontology-output)),
       with the primary key and title from

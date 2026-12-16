@@ -60,8 +60,9 @@
         { "apiName": "source", "column": "source", "type": "String" },
         { "apiName": "sourceRow", "column": "source_row", "type": "Integer", "description": "The sheet row it was read from, to find it again." },
         { "apiName": "flagReason", "type": "String", "description": "Why it was flagged. No column: written only by actions.", "editedBy": ["flagQuestion", "clearQuestionFlag"] },
-        { "apiName": "timesAsked", "type": "Integer", "description": "Built in the pipeline from answers: how many answers this question has." , "derivedFrom": "answers.csv" },
-        { "apiName": "correctRate", "type": "Double", "description": "Built in the pipeline from answers: share of those that were right.", "derivedFrom": "answers.csv" }
+        { "apiName": "timesAsked", "type": "Integer", "description": "Built in the pipeline from answers: how many distinct rounds asked this question.", "derivedFrom": "answers.csv" },
+        { "apiName": "answerCount", "type": "Integer", "description": "Built in the pipeline from answers: how many answer rows it has, one per player per round. Grows with the size of the room.", "derivedFrom": "answers.csv" },
+        { "apiName": "correctRate", "type": "Double", "description": "Built in the pipeline from answers: share of those answers that were right.", "derivedFrom": "answers.csv" }
       ]
     },
     {
