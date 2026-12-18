@@ -1696,11 +1696,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       // Christmas theme it takes the last slot of the draw, unless it is
       // somehow there already. The last slot rather than the first because the
       // draw is shuffled anyway (and so are the rounds, below): which slot it
-      // takes says nothing about when it is played. The theme itself lands in
-      // the same change as this (Neon Noel), so it is compared as a string
-      // until the Theme type names it.
+      // takes says nothing about when it is played.
       if (
-        (stateRef.current.theme as string) === "christmas" &&
+        stateRef.current.theme === "christmas" &&
         rounds >= 1 &&
         !selectedCats.some((category) => category.id === CHRISTMAS_CATEGORY.id)
       ) {
