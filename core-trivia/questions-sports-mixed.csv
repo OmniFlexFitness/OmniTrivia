@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+SCRAMBLE,Sports,Unscramble the prize a winning team lifts at the end of a season.,,,,,,,Trophy,"Many trophies are cups, but some are shields, bowls or even belts.",,,,,everyday
+MATCH,Sports,Match each sport to the place where it is played.,Baseball = Diamond,Ice hockey = Rink,Swimming = Pool,Golf = Course,,,See the pairs,Each sport has its own special playing area with its own name.,,,,,everyday
+CATEGORIZE,Sports,Is each sport played with a ball or without one?,Basketball = With a ball,Tennis = With a ball,Golf = With a ball,Boxing = Without a ball,Wrestling = Without a ball,Sprinting = Without a ball,See the groups,"Boxing, wrestling and sprinting are all contested with no ball at all.",,,,,everyday
+MULTIPLE_CHOICE,Sports,How many rings are on the Olympic flag?,3,4,5,6,,,5,The five rings stand for the five inhabited continents joined together.,,,,,everyday
+MULTIPLE_CHOICE,Sports,What is it called when a baseball player hits the ball over the outfield fence?,Home run,Bunt,Walk,Foul,,,Home run,A home run lets the batter and every runner on base score.,,,,,everyday
+MULTIPLE_CHOICE,Sports,The Super Bowl is the championship game of which sport?,Baseball,American football,Basketball,Ice hockey,,,American football,It is played once a year and is one of the most watched TV events in the US.,,,,,everyday
+TRUE_FALSE,Sports,"In baseball, a batter is out after three strikes.",True,False,,,,,True,"Strike three means the batter is out, usually called a strikeout.",,,,,everyday
+TRUE_FALSE,Sports,"In soccer, a goalkeeper may use their hands inside their own penalty area.",True,False,,,,,True,Outside that area the goalkeeper must play the ball like everyone else.,,,,,everyday
+TRUE_FALSE,Sports,Table tennis is also known as ping-pong.,True,False,,,,,True,The name copies the sound of the ball bouncing off the table and paddle.,,,,,everyday
+MULTIPLE_CHOICE,Sports,A spike and a block are moves in which sport?,Volleyball,Tennis,Badminton,Table tennis,,,Volleyball,A spike smashes the ball down over the net and a block stops it there.,,,,,school
+PIN,Sports,"Drop a pin on Melbourne, home of the Australian Open tennis tournament.",-37.8136,144.9631,600,,,,Melbourne,The Australian Open opens the Grand Slam tennis year every January.,world,,,,school
+MULTIPLE_CHOICE,Sports,What is a score of zero called in tennis?,Love,Zero,Nil,Duck,,,Love,"The word is thought to come from the French word for the egg, l'oeuf.",,,,,school
+MULTIPLE_CHOICE,Sports,How many points is a free throw worth in basketball?,3,1,2,4,,,1,Free throws are the one-point shots taken from the line after a foul.,,,,,school
+MULTIPLE_CHOICE,Sports,About how long is a marathon?,10 km,21 km,42 km,60 km,,,42 km,"The distance is 26.2 miles, or 42.195 kilometres.",,,,,school
+MULTIPLE_CHOICE,Sports,Which country is sprinter Usain Bolt from?,Jamaica,Kenya,United States,Ethiopia,,,Jamaica,Bolt won Olympic gold in the 100 m and 200 m at three straight Games.,,,,,school
+MULTIPLE_CHOICE,Sports,In which sport is the Stanley Cup awarded?,Ice hockey,Basketball,Baseball,Lacrosse,,,Ice hockey,It is one of the oldest trophies in North American professional sports.,,,,,school
+MULTIPLE_CHOICE,Sports,"In cricket, what does the bowler aim at to get a batter out?",Wicket,Boundary,Crease,Umpire,,,Wicket,"If the ball knocks the bails off the stumps, the batter is out.",,,,,school
+MULTIPLE_CHOICE,Sports,The New York Yankees play which sport?,Baseball,Basketball,American football,Ice hockey,,,Baseball,They are one of the most famous teams in all of American sports.,,,,,school
+MULTIPLE_CHOICE,Sports,"In soccer, which color of card sends a player off the field?",Red,Yellow,Orange,Purple,,,Red,"A yellow card is only a warning, and two yellows add up to a red.",,,,,school
+MULTIPLE_CHOICE,Sports,The Indianapolis 500 is a famous race in which sport?,Auto racing,Horse racing,Cycling,Sailing,,,Auto racing,Drivers go around the oval track 200 times to cover 500 miles.,,,,,school
+MULTIPLE_CHOICE,Sports,Which sport is played with a shuttlecock?,Badminton,Squash,Table tennis,Tennis,,,Badminton,The shuttlecock is made with feathers or plastic and slows quickly in the air.,,,,,school
+TRUE_FALSE,Sports,A touchdown in American football is worth seven points.,True,False,,,,,False,"A touchdown is worth six, and the kick or conversion after it can add one or two more.",,,,,school
+MULTIPLE_CHOICE,Sports,Which sport is Tony Hawk famous for?,Skateboarding,Surfing,Snowboarding,BMX,,,Skateboarding,Hawk landed the first 900 spin in competition in 1999.,,,,,quiz
+MULTIPLE_CHOICE,Sports,Which Grand Slam tennis tournament is played on clay courts?,French Open,Wimbledon,US Open,Australian Open,,,French Open,"Its home is Roland Garros in Paris, and the red clay slows the ball down.",,,,,quiz
+MULTIPLE_CHOICE,Sports,The America's Cup is a famous trophy in which sport?,Sailing,Golf,Rowing,Horse racing,,,Sailing,It is one of the oldest trophies in international sport.,,,,,quiz
+MULTIPLE_CHOICE,Sports,How many events make up a decathlon?,5,7,10,12,,,10,"Deca means ten, and athletes compete across two days.",,,,,quiz
+MULTIPLE_CHOICE,Sports,Sumo wrestling comes from which country?,Japan,China,South Korea,Mongolia,,,Japan,Sumo grew out of ancient Shinto ritual and is still full of tradition.,,,,,quiz
+MULTIPLE_CHOICE,Sports,Which sport has positions called point guard and center?,Basketball,Volleyball,Handball,Water polo,,,Basketball,Point guards usually run the offense and centers play close to the basket.,,,,,quiz
+TRUE_FALSE,Sports,A regulation soccer match is played in four quarters.,True,False,,,,,False,"Soccer is played in two halves of 45 minutes, plus any stoppage time.",,,,,quiz
+TRUE_FALSE,Sports,Rowers face the direction the boat is moving.,True,False,,,,,False,"Rowers sit facing the back of the boat, so they move away from where they look.",,,,,quiz

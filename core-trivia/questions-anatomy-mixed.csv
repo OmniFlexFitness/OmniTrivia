@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Anatomy,Which body part joins your head to the rest of your body?,Elbow,Neck,Waist,Shin,,,Neck,Your neck holds your head up and has the top of your spine running through it.,,,,,everyday
+MULTIPLE_CHOICE,Anatomy,What do we call all the bones in your body together?,Muscles,Joints,Skeleton,Organs,,,Skeleton,"The skeleton holds you up, protects your organs and gives your muscles something to pull on.",,,,,everyday
+MULTIPLE_CHOICE,Anatomy,Which organ pumps blood around your body?,Liver,Heart,Kidney,Stomach,,,Heart,The heart beats around 100000 times a day without ever taking a break.,,,,,everyday
+MULTIPLE_CHOICE,Anatomy,On which part of your body do fingerprints form?,Elbows,Knees,Shoulders,Fingertips,,,Fingertips,"The tiny ridges give your fingers grip, and no two people share the same pattern.",,,,,everyday
+TRUE_FALSE,Anatomy,Blood is blue while it is inside your veins.,True,False,,,,,False,"Blood is always red, and veins only look blue through your skin.",,,,,everyday
+MULTIPLE_CHOICE,Anatomy,Which joint lets you bend your leg in the middle?,Knee,Hip,Wrist,Shoulder,,,Knee,"The knee works like a hinge, bending and straightening your leg.",,,,,everyday
+TRUE_FALSE,Anatomy,Your fingernails are made of bone.,True,False,,,,,False,"Nails are made of keratin, the same tough protein found in hair.",,,,,everyday
+SCRAMBLE,Anatomy,Unscramble the joint that connects your foot to your leg.,,,,,,,Ankle,Your ankle takes your whole body weight with every step you take.,,,,,everyday
+CATEGORIZE,Anatomy,Is it an organ or a bone?,Stomach = Organ,Lungs = Organ,Intestines = Organ,Skull = Bone,Kneecap = Bone,Collarbone = Bone,See the groups,"Organs do jobs like filtering and breathing, while bones make up the frame that holds you up.",,,,,everyday
+MULTI_SELECT,Anatomy,Which of these are types of blood vessel?,Arteries,Veins,Ligaments,Capillaries,Nerves,,Arteries|Veins|Capillaries,"Ligaments join bone to bone and nerves carry signals, while only the other three carry blood.",,,,,school
+NUMBER,Anatomy,How many bones are in the adult human body?,,,,,,,206,"Babies are born with around 300 soft bones, and many of them fuse together as they grow.",,,bones,,school
+MULTIPLE_CHOICE,Anatomy,Which organs filter your blood and make urine?,Kidneys,Lungs,Pancreas,Spleen,,,Kidneys,Your kidneys filter roughly a liter of blood every minute.,,,,,school
+MULTIPLE_CHOICE,Anatomy,Which dome-shaped muscle under your lungs does most of the work of breathing?,Trapezius,Diaphragm,Deltoid,Abdominals,,,Diaphragm,"It flattens as you breathe in, which pulls air into your lungs.",,,,,school
+MULTIPLE_CHOICE,Anatomy,Which bone is commonly called the shin bone?,Fibula,Radius,Tibia,Femur,,,Tibia,"The tibia is the second longest bone in the body, after the femur.",,,,,school
+MULTIPLE_CHOICE,Anatomy,Which tube carries food from your throat to your stomach?,Trachea,Esophagus,Colon,Bladder,,,Esophagus,"Muscles squeeze food down it in waves, so you can even swallow upside down.",,,,,school
+MULTIPLE_CHOICE,Anatomy,Which part of the eye gives it its colour?,Iris,Retina,Cornea,Lens,,,Iris,Brown eyes have more pigment in the iris than blue eyes do.,,,,,school
+TRUE_FALSE,Anatomy,Your left lung is slightly smaller than your right lung.,True,False,,,,,True,The left lung is smaller to leave room for the heart.,,,,,school
+TRUE_FALSE,Anatomy,Cartilage is harder than bone.,True,False,,,,,False,"Cartilage is firm but flexible, and it is what gives your ears and nose their shape.",,,,,school
+TRUE_FALSE,Anatomy,You can feel your pulse at your wrist.,True,False,,,,,True,The pulse is the beat of your heart travelling through an artery near the surface.,,,,,school
+MULTIPLE_CHOICE,Anatomy,What are the small bones that make up your spine called?,Ribs,Tendons,Vertebrae,Marrow,,,Vertebrae,Your spine is a stack of small bones called vertebrae that protect your spinal cord.,,,,,school
+MULTIPLE_CHOICE,Anatomy,Which muscle forms the back of your lower leg?,Deltoid,Quadriceps,Calf,Biceps,,,Calf,The calf muscle pulls on the Achilles tendon to lift your heel when you walk.,,,,,school
+MULTIPLE_CHOICE,Anatomy,Which mineral do your bones need most to stay strong?,Iron,Sodium,Zinc,Calcium,,,Calcium,About 99 percent of the calcium in your body is stored in your bones and teeth.,,,,,school
+MULTIPLE_CHOICE,Anatomy,What are the tiny air sacs in your lungs called?,Bronchi,Alveoli,Capillaries,Follicles,,,Alveoli,Oxygen passes through the thin walls of the alveoli into your blood.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,Which part of the brain sits at the back and helps with balance and coordination?,Cerebellum,Frontal lobe,Brain stem,Hippocampus,,,Cerebellum,Its name means little brain in Latin.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,Which organ makes insulin?,Liver,Spleen,Gallbladder,Pancreas,,,Pancreas,Insulin from the pancreas helps your cells take in sugar from the blood.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,Which type of blood cell clumps together to seal a cut?,Platelets,Red cells,White cells,Stem cells,,,Platelets,Platelets clump together to plug a wound and stop the bleeding.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,What type of joint is your shoulder?,Hinge,Pivot,Ball-and-socket,Gliding,,,Ball-and-socket,"It lets your arm swing in almost every direction, which is why it is also easy to dislocate.",,,,,quiz
+TRUE_FALSE,Anatomy,Your body makes new red blood cells in your bone marrow.,True,False,,,,,True,Bone marrow makes millions of new red blood cells every second.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,Which gland at the front of your neck is shaped like a butterfly?,Thyroid,Pituitary,Adrenal,Thymus,,,Thyroid,The thyroid helps set how fast your body uses energy.,,,,,quiz
+MULTIPLE_CHOICE,Anatomy,In which part of the body is the smallest bone found?,Hand,Foot,Nose,Ear,,,Ear,The stirrup bone in the middle ear is only about 3 millimetres long.,,,,,quiz

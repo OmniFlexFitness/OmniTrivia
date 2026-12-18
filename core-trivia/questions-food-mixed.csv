@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+SCRAMBLE,Food,Unscramble the sweet golden spread that bees make.,,,,,,,Honey,Bees turn flower nectar into honey and store it in their hive.,,,,,everyday
+CATEGORIZE,Food,Is each food a cheese or a bread?,Provolone = Cheese,Brie = Cheese,Gouda = Cheese,Sourdough = Bread,Rye = Bread,Pita = Bread,See the groups,"Cheese is made from milk curds, while bread is baked from flour dough.",,,,,everyday
+MULTI_SELECT,Food,Which of these are citrus fruits?,Lemon,Lime,Banana,Grapefruit,Apple,,Lemon|Lime|Grapefruit,"Citrus fruits are the juicy, sour-to-sweet fruits that grow on trees in the citrus family.",,,,,everyday
+MATCH,Food,Match each food to its main ingredient.,Bread = Flour,Butter = Cream,Ketchup = Tomatoes,Tofu = Soybeans,,,See the pairs,"Each of these starts as a simple raw ingredient: wheat flour, cream, tomatoes or soybeans.",,,,,everyday
+MULTIPLE_CHOICE,Food,Popcorn is made from which grain?,Corn,Wheat,Rice,Oats,,,Corn,Popcorn kernels burst when the moisture inside turns to steam.,,,,,everyday
+MULTIPLE_CHOICE,Food,Which long thin pasta is classically served with meatballs?,Spaghetti,Penne,Macaroni,Fusilli,,,Spaghetti,Spaghetti means little strings in Italian.,,,,,everyday
+MULTIPLE_CHOICE,Food,Which hot drink is made from roasted beans?,Coffee,Tea,Cider,Chai,,,Coffee,Coffee beans are actually the seeds of a fruit called a coffee cherry.,,,,,everyday
+TRUE_FALSE,Food,Chocolate is made from cacao beans.,True,False,,,,,True,"Cacao beans are fermented, roasted and ground to make chocolate.",,,,,everyday
+TRUE_FALSE,Food,Tea is made from the leaves of the coffee plant.,True,False,,,,,False,"Tea comes from the leaves of the tea plant, a different species altogether.",,,,,everyday
+MULTIPLE_CHOICE,Food,"Which spice, taken from crocus flowers, is famously costly?",Saffron,Paprika,Turmeric,Cumin,,,Saffron,"Each crocus gives only three tiny threads, all picked by hand.",,,,,school
+MULTIPLE_CHOICE,Food,Couscous is traditionally made from which grain?,Wheat,Rice,Corn,Oats,,,Wheat,"Couscous is steamed granules of semolina, which is ground wheat.",,,,,school
+MULTIPLE_CHOICE,Food,Which Indian flatbread is traditionally baked in a clay tandoor oven?,Naan,Tortilla,Pita,Focaccia,,,Naan,The dough is slapped against the hot wall of the tandoor to bake.,,,,,school
+MULTIPLE_CHOICE,Food,Which Italian dessert's name means 'pick me up'?,Tiramisu,Cannoli,Panna cotta,Gelato,,,Tiramisu,The coffee in tiramisu is the pick-me-up that gives the dessert its name.,,,,,school
+MULTIPLE_CHOICE,Food,"Kimchi, a spicy fermented cabbage dish, comes from which country?",Korea,China,Vietnam,Mongolia,,,Korea,Koreans have fermented vegetables in jars for centuries to last through winter.,,,,,school
+MULTIPLE_CHOICE,Food,Which cucumber and garlic yogurt sauce is a Greek classic?,Tzatziki,Guacamole,Salsa,Chutney,,,Tzatziki,"Tzatziki is served with gyros, grilled meats and warm pita.",,,,,school
+MULTIPLE_CHOICE,Food,Traditional pesto is mostly made from which leafy herb?,Basil,Parsley,Mint,Spinach,,,Basil,"Pesto means pounded, from the mortar the sauce was originally crushed in.",,,,,school
+MULTIPLE_CHOICE,Food,Olive oil is pressed from what?,Olives,Sunflower seeds,Avocados,Coconuts,,,Olives,"Extra virgin olive oil is pressed from olives without heat or chemicals.",,,,,school
+MULTIPLE_CHOICE,Food,Which gas puts the fizz in soda?,Carbon dioxide,Oxygen,Nitrogen,Helium,,,Carbon dioxide,The gas is dissolved under pressure and escapes as bubbles when you open the can.,,,,,school
+TRUE_FALSE,Food,Cheddar cheese originally comes from Switzerland.,True,False,,,,,False,Cheddar is named for the English village of Cheddar in Somerset.,,,,,school
+TRUE_FALSE,Food,Mayonnaise is made mainly from milk and cream.,True,False,,,,,False,Mayo is oil whisked into egg yolk with a little vinegar or lemon juice.,,,,,school
+TRUE_FALSE,Food,Brown sugar gets its color from molasses.,True,False,,,,,True,"Molasses gives brown sugar its color, moisture and caramel flavor.",,,,,school
+TRUE_FALSE,Food,Espresso is made by forcing hot water through finely ground coffee.,True,False,,,,,True,"The pressure pulls out a small, strong shot topped with golden crema.",,,,,school
+MULTIPLE_CHOICE,Food,Which sweet-smelling spice comes from the seed pods of an orchid?,Nutmeg,Vanilla,Cardamom,Clove,,,Vanilla,"Vanilla is the only orchid used for a major food flavor, and its flowers are usually pollinated by hand.",,,,,quiz
+MULTIPLE_CHOICE,Food,Caviar is the salted eggs of which fish?,Salmon,Cod,Herring,Sturgeon,,,Sturgeon,"True caviar comes from sturgeon, mostly from the Caspian and Black Sea regions.",,,,,quiz
+MULTIPLE_CHOICE,Food,Goulash is a hearty paprika stew from which country?,Hungary,Poland,Greece,Finland,,,Hungary,Goulash began as a stew cooked by Hungarian herdsmen over open fires.,,,,,quiz
+MULTIPLE_CHOICE,Food,Which French dish is a vegetable stew from Provence?,Ratatouille,Bouillabaisse,Cassoulet,Quiche,,,Ratatouille,"Eggplant, zucchini, peppers and tomatoes simmer together in the dish.",,,,,quiz
+MULTIPLE_CHOICE,Food,Tequila is distilled from which plant?,Agave,Sugarcane,Corn,Potato,,,Agave,"Tequila must be made from the blue agave plant, grown mostly around Jalisco.",,,,,quiz
+MULTIPLE_CHOICE,Food,Which cold tomato soup comes from Spain?,Gazpacho,Minestrone,Borscht,Chowder,,,Gazpacho,Gazpacho is blended raw vegetables served chilled on hot Andalusian days.,,,,,quiz
+MULTIPLE_CHOICE,Food,Baklava is built from layers of which paper-thin dough?,Filo,Choux,Shortcrust,Puff,,,Filo,Dozens of filo sheets are brushed with butter and soaked in syrup.,,,,,quiz
+MULTIPLE_CHOICE,Food,Which citrus fruit gives Earl Grey tea its flavor?,Bergamot,Lemon,Orange,Grapefruit,,,Bergamot,Oil from the rind of the bergamot orange is what scents Earl Grey.,,,,,quiz
