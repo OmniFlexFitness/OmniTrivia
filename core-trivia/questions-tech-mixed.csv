@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Tech,Which company makes the PlayStation game console?,Nintendo,Sony,Samsung,Dell,,,Sony,Sony launched the first PlayStation in the 1990s and it became one of the best-selling consoles ever.,,,,,everyday
+MULTIPLE_CHOICE,Tech,What do you call the clickable text or picture that jumps you to another web page?,Pixel,Folder,Hyperlink,Password,,,Hyperlink,Links are what connect billions of pages into one web.,,,,,everyday
+MULTIPLE_CHOICE,Tech,Which app has a yellow icon with a white ghost on it?,Pinterest,Snapchat,WhatsApp,Discord,,,Snapchat,"Snapchat made photos that disappear after viewing, its signature feature.",,,,,everyday
+MULTIPLE_CHOICE,Tech,What do you call a picture you take of what is showing on your phone screen?,Hashtag,Download,Update,Screenshot,,,Screenshot,Most phones capture one by pressing two buttons at once.,,,,,everyday
+MULTIPLE_CHOICE,Tech,Which company makes the Xbox game console?,Sony,Nintendo,Microsoft,Sega,,,Microsoft,Microsoft launched the first Xbox in 2001 to compete with the PlayStation.,,,,,everyday
+MULTIPLE_CHOICE,Tech,"What are the tiny pictures, like smiley faces, that people add to text messages called?",Podcasts,Spreadsheets,Emoji,Playlists,,,Emoji,The word comes from Japanese and has nothing to do with the English word emotion.,,,,,everyday
+TRUE_FALSE,Tech,A QR code can be scanned with a phone camera.,True,False,,,,,True,Pointing your camera at the square pattern opens a link or message.,,,,,everyday
+SCRAMBLE,Tech,Unscramble the portable computer that folds shut.,,,,,,,Laptop,Laptops let people take a full computer to a cafe or on a train.,,,,,everyday
+MATCH,Tech,Match each app to what it is best known for.,Zoom = Video calls,Google Maps = Directions,Shazam = Naming songs,Duolingo = Language lessons,,,See the pairs,All four apps are free to start using on a phone.,,,,,school
+MULTI_SELECT,Tech,Which of these are web browsers?,Firefox,Excel,Safari,Photoshop,Chrome,,Firefox|Safari|Chrome,"Excel and Photoshop are programs for spreadsheets and images, not for browsing the web.",,,,,school
+PUZZLE,Tech,"Put these in order of when they arrived, earliest first.",Telephone,Pong arcade game,Google search,Instagram,,,Telephone|Pong arcade game|Google search|Instagram,"They arrived in 1876, 1972, 1998 and 2010.",,,,,school
+MULTIPLE_CHOICE,Tech,What do the letters USB stand for?,Universal Serial Bus,United Signal Box,Ultra Speed Battery,Unified Storage Block,,,Universal Serial Bus,A USB port carries both data and power on one cable.,,,,,school
+MULTIPLE_CHOICE,Tech,Who founded Facebook?,Jack Dorsey,Mark Zuckerberg,Elon Musk,Jeff Bezos,,,Mark Zuckerberg,He started it in a Harvard dorm room in 2004 with a few classmates.,,,,,everyday
+MULTIPLE_CHOICE,Tech,What is it called when scammers send fake messages to trick you into giving up passwords?,Buffering,Phishing,Spooling,Cropping,,,Phishing,"The name is a play on fishing, with a fake message as the bait.",,,,,school
+MULTIPLE_CHOICE,Tech,What is a step-by-step set of instructions that a computer follows called?,Pixel,Widget,Algorithm,Firewall,,,Algorithm,Every app and search result is built on algorithms.,,,,,school
+MULTIPLE_CHOICE,Tech,Which company makes the Model 3 electric car?,BMW,Toyota,Ford,Tesla,,,Tesla,Tesla helped push electric cars into the mainstream.,,,,,school
+MULTIPLE_CHOICE,Tech,What is scrambling data into a secret code so only the right people can read it called?,Compression,Encryption,Streaming,Formatting,,,Encryption,Messaging apps use it so that nobody in the middle can read your texts.,,,,,school
+MULTIPLE_CHOICE,Tech,"What is harmful software, such as a computer virus, called?",Malware,Firmware,Freeware,Hardware,,,Malware,"The prefix mal means bad, so malware is software built to cause harm.",,,,,school
+TRUE_FALSE,Tech,Wikipedia is written and edited only by paid staff.,True,False,,,,,False,Wikipedia is mostly written by volunteers around the world.,,,,,school
+TRUE_FALSE,Tech,GPS works by receiving signals from satellites.,True,False,,,,,True,A GPS receiver works out where you are by timing signals from several satellites.,,,,,school
+TRUE_FALSE,Tech,Amazon began as an online bookstore.,True,False,,,,,True,Amazon sold only books at first before adding almost everything else.,,,,,school
+TRUE_FALSE,Tech,A computer's RAM keeps your files saved when the power is switched off.,True,False,,,,,False,RAM is short-term memory that is wiped when the power goes off.,,,,,school
+MULTIPLE_CHOICE,Tech,The programming language Python is named after which comedy group?,The Goons,Monty Python,Blue Man Group,Second City,,,Monty Python,Its creator was a fan of Monty Python's Flying Circus.,,,,,quiz
+MULTIPLE_CHOICE,Tech,What does the S in HTTPS stand for?,Secure,Speed,Server,Standard,,,Secure,The S means the connection to the website is encrypted.,,,,,quiz
+MULTIPLE_CHOICE,Tech,Who is credited with inventing the World Wide Web?,Steve Jobs,Alan Turing,Tim Berners-Lee,Linus Torvalds,,,Tim Berners-Lee,He proposed it while working at CERN in 1989.,,,,,quiz
+MULTIPLE_CHOICE,Tech,What are the small files websites save in your browser to remember you called?,Cookies,Bookmarks,Widgets,Plug-ins,,,Cookies,Cookies let a site remember your login or what is in your shopping cart.,,,,,quiz
+MULTIPLE_CHOICE,Tech,What does GIF stand for?,General Image File,Graphic Image Frame,Graphics Interchange Format,Global Imaging Format,,,Graphics Interchange Format,The GIF format dates back to 1987.,,,,,quiz
+MULTIPLE_CHOICE,Tech,What does PDF stand for?,Portable Document Format,Printed Data File,Public Display Format,Personal Document Folder,,,Portable Document Format,Adobe created it so documents look the same on any device.,,,,,quiz
+MULTIPLE_CHOICE,Tech,Bitcoin keeps its public record of transactions using which technology?,Bluetooth,Broadband,Blockchain,Barcode,,,Blockchain,"Each block holds a link to the one before, making old records hard to change.",,,,,quiz
+TRUE_FALSE,Tech,Email was invented after the World Wide Web.,True,False,,,,,False,"Network email dates to 1971, almost twenty years before the web.",,,,,quiz

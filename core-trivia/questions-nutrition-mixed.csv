@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Nutrition,Which fruit is said to keep the doctor away?,Apple,Banana,Orange,Pear,,,Apple,The old saying goes: an apple a day keeps the doctor away.,,,,,everyday
+MULTIPLE_CHOICE,Nutrition,Which creamy green fruit with a big pit is famous for its healthy fats?,Avocado,Lemon,Kiwi,Watermelon,,,Avocado,Avocados are one of the few fruits rich in healthy fats.,,,,,everyday
+MULTIPLE_CHOICE,Nutrition,Porridge and granola are usually made from which grain?,Oats,Rice,Corn,Rye,,,Oats,Rolled oats are the base of both breakfast favourites.,,,,,everyday
+MULTIPLE_CHOICE,Nutrition,Which vegetable is sliced and fried to make french fries?,Potato,Carrot,Corn,Onion,,,Potato,Fries are potatoes cut into sticks and fried in oil.,,,,,everyday
+MULTIPLE_CHOICE,Nutrition,Raisins are dried versions of which fruit?,Grapes,Plums,Cherries,Apricots,,,Grapes,Raisins are simply grapes dried in the sun or by machine.,,,,,everyday
+TRUE_FALSE,Nutrition,Eating lots of sugary snacks can cause tooth decay.,True,False,,,,,True,Mouth bacteria turn sugar into acid that wears down tooth enamel.,,,,,everyday
+TRUE_FALSE,Nutrition,A can of soda is a good source of vitamins.,True,False,,,,,False,Soda is mostly sugar and water with almost no vitamins.,,,,,everyday
+MULTI_SELECT,Nutrition,Which of these drinks naturally contain caffeine?,Coffee,Green tea,Milk,Orange juice,,,Coffee|Green tea,Caffeine comes naturally from coffee beans and tea leaves.,,,,,everyday
+SCRAMBLE,Nutrition,"Unscramble the word for nutrients such as A, C and D.",,,,,,,Vitamin,Vitamins are nutrients the body needs in small amounts to work properly.,,,,,everyday
+MULTIPLE_CHOICE,Nutrition,A lack of which vitamin caused scurvy among sailors on long voyages?,Vitamin C,Vitamin A,Vitamin D,Vitamin B12,,,Vitamin C,Sailors without fresh fruit got scurvy until citrus fruit became part of the ship's rations.,,,,,school
+MULTIPLE_CHOICE,Nutrition,Which green vegetable looks like a tiny tree?,Broccoli,Cabbage,Celery,Peas,,,Broccoli,Broccoli is a green vegetable made of tightly packed flower buds.,,,,,school
+MULTIPLE_CHOICE,Nutrition,Which fruit wears its seeds on the outside?,Strawberry,Cherry,Grape,Banana,,,Strawberry,Each tiny seed on a strawberry sits in its own dimple on the skin.,,,,,school
+MULTIPLE_CHOICE,Nutrition,Hummus is made mainly from which legume?,Chickpeas,Lentils,Peanuts,Soybeans,,,Chickpeas,"Chickpeas are blended with tahini, lemon and garlic to make hummus.",,,,,school
+MULTIPLE_CHOICE,Nutrition,Kimchi and sauerkraut are examples of which kind of food?,Fermented foods,Smoked foods,Freeze-dried foods,Canned foods,,,Fermented foods,Both are vegetables preserved by the action of friendly bacteria.,,,,,school
+MULTIPLE_CHOICE,Nutrition,The live cultures in yogurt are often called what?,Probiotics,Antibiotics,Preservatives,Antioxidants,,,Probiotics,Probiotics are live bacteria that are linked to gut health.,,,,,school
+MULTIPLE_CHOICE,Nutrition,Blueberries are famous for being rich in which kind of compound?,Antioxidants,Trans fats,Preservatives,Sweeteners,,,Antioxidants,Antioxidants called anthocyanins give blueberries their deep blue colour.,,,,,school
+MULTIPLE_CHOICE,Nutrition,Which diet includes fish and seafood but no other meat?,Pescatarian,Vegan,Carnivore,Paleo,,,Pescatarian,The name blends the Italian word for fish with vegetarian.,,,,,school
+TRUE_FALSE,Nutrition,Eating carrots lets you see in the dark.,True,False,,,,,False,The idea spread in wartime propaganda; carrots help normal eyesight but give no night vision.,,,,,school
+TRUE_FALSE,Nutrition,Fruits and vegetables naturally contain cholesterol.,True,False,,,,,False,Cholesterol is found in animal foods; plants have none to speak of.,,,,,school
+TRUE_FALSE,Nutrition,"Botanically speaking, a tomato is a fruit.",True,False,,,,,True,A botanist counts anything that grows from a flower and holds seeds as a fruit.,,,,,school
+MATCH,Nutrition,Match each nutrient to a food that is rich in it.,Vitamin C = Oranges,Calcium = Milk,Omega-3 = Salmon,Iron = Spinach,,,See the pairs,"Citrus fruit, dairy, oily fish and leafy greens are classic sources of these four nutrients.",,,,,school
+CATEGORIZE,Nutrition,Grain or legume?,Rice = Grain,Barley = Grain,Rye = Grain,Lentils = Legume,Black beans = Legume,Kidney beans = Legume,See the groups,Grains are seeds of grasses while legumes are seeds that grow in pods.,,,,,school
+MULTIPLE_CHOICE,Nutrition,The keto diet is built around eating very little of which nutrient?,Carbohydrate,Fat,Protein,Water,,,Carbohydrate,Cutting carbs is meant to push the body to burn fat for fuel.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,Which of the five basic tastes is described as savory?,Umami,Bitter,Sour,Salty,,,Umami,Japanese chemist Kikunae Ikeda named umami after tasting the savory flavour of kelp broth.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,Butter is especially high in which type of fat?,Saturated fat,Monounsaturated fat,Polyunsaturated fat,Omega-3 fat,,,Saturated fat,Saturated fats are the kind that stay solid at room temperature.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,What does the glycemic index of a food measure?,Blood sugar rise,Calorie count,Fiber content,Vitamin content,,,Blood sugar rise,A high glycemic index means a food lifts blood sugar quickly.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,Rickets in children is linked to a shortage of which vitamin?,Vitamin D,Vitamin C,Vitamin A,Vitamin K,,,Vitamin D,Without enough vitamin D the bones stay soft and can bend.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,"Which fat, made by hydrogenating vegetable oil, has been banned in many places?",Trans fat,Omega-3 fat,Saturated fat,Monounsaturated fat,,,Trans fat,Artificial trans fats were once common in margarine and baked goods before the bans.,,,,,quiz
+MULTIPLE_CHOICE,Nutrition,Which mineral is added to table salt to help prevent goiter?,Iodine,Iron,Zinc,Calcium,,,Iodine,Iodized salt was introduced to prevent the thyroid swelling called goiter.,,,,,quiz
+TRUE_FALSE,Nutrition,Vitamin B12 is found naturally mainly in animal foods.,True,False,,,,,True,Vegans usually get B12 from fortified foods or supplements.,,,,,quiz

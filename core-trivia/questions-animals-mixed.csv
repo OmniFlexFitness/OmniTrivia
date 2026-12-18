@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Animals,Which farm bird lays the eggs we eat for breakfast?,Chicken,Peacock,Pigeon,Crow,,,Chicken,A hen can lay close to one egg a day when she is well fed.,,,,,everyday
+MULTIPLE_CHOICE,Animals,What do giant pandas mostly eat?,Fish,Bamboo,Honey,Berries,,,Bamboo,A panda can spend about twelve hours a day chewing bamboo.,,,,,everyday
+MULTIPLE_CHOICE,Animals,Which colourful bird is famous for copying human speech?,Parrot,Eagle,Owl,Swan,,,Parrot,Parrots can mimic words because they are clever and love to imitate sounds around them.,,,,,everyday
+MULTIPLE_CHOICE,Animals,Which farm animal is the main source of wool?,Cow,Pig,Sheep,Chicken,,,Sheep,Farmers shear a sheep once a year and the fleece is spun into yarn.,,,,,everyday
+MULTIPLE_CHOICE,Animals,Which big cat is nicknamed the king of the jungle?,Lion,Tiger,Leopard,Cheetah,,,Lion,"Ironically, lions live in grasslands and not in jungles.",,,,,everyday
+TRUE_FALSE,Animals,Frogs begin their lives as tadpoles.,True,False,,,,,True,"Tadpoles live in water with tails and gills, then grow legs and turn into frogs.",,,,,everyday
+TRUE_FALSE,Animals,Sea turtles lay their eggs in the water.,True,False,,,,,False,Sea turtles swim ashore and bury their eggs in sand on the beach.,,,,,school
+SCRAMBLE,Animals,Unscramble this long-eared hopper that loves carrots.,,,,,,,Rabbit,"A rabbit's teeth never stop growing, so it chews all day to wear them down.",,,,,everyday
+MATCH,Animals,Match each animal to the sound it makes.,Cow = Moo,Dog = Bark,Duck = Quack,Sheep = Baa,,,See the pairs,Farm and family animals each have a sound everyone recognises.,,,,,everyday
+MULTIPLE_CHOICE,Animals,Which bird is the fastest animal in a dive?,Peregrine falcon,Golden eagle,Ostrich,Albatross,,,Peregrine falcon,A diving peregrine falcon can top 200 miles per hour.,,,,,school
+MULTIPLE_CHOICE,Animals,Which small bird can fly backwards?,Sparrow,Hummingbird,Swallow,Robin,,,Hummingbird,Its wings rotate in a figure eight so it can hover and even reverse.,,,,,school
+MULTIPLE_CHOICE,Animals,Which is the largest living bird?,Emu,Condor,Swan,Ostrich,,,Ostrich,An ostrich can stand taller than a grown man and cannot fly.,,,,,everyday
+MULTIPLE_CHOICE,Animals,A caterpillar wraps itself in a chrysalis to become which insect?,Beetle,Dragonfly,Butterfly,Ladybug,,,Butterfly,Inside the chrysalis the caterpillar completely rebuilds its body.,,,,,school
+MULTIPLE_CHOICE,Animals,Which is the largest of all the big cats?,Lion,Tiger,Leopard,Jaguar,,,Tiger,A big male tiger can weigh as much as a small motorbike.,,,,,school
+MULTIPLE_CHOICE,Animals,Which lizard is famous for changing colour?,Iguana,Gecko,Chameleon,Frog,,,Chameleon,"Chameleons shift colour mostly to show mood and regulate temperature, not just to hide.",,,,,school
+MULTIPLE_CHOICE,Animals,Which animal is famous for building dams?,Otter,Beaver,Badger,Mole,,,Beaver,Beavers gnaw down trees and pile up logs and mud to make ponds for their lodges.,,,,,school
+MULTIPLE_CHOICE,Animals,Which insect spins the thread used to make silk fabric?,Spider,Honeybee,Silkworm,Ant,,,Silkworm,A single silkworm cocoon is made of one thread nearly a kilometre long.,,,,,quiz
+MULTIPLE_CHOICE,Animals,Which Australian mammal lays eggs?,Kangaroo,Koala,Wombat,Platypus,,,Platypus,The platypus and the echidna are the only mammals that lay eggs.,,,,,school
+TRUE_FALSE,Animals,A male seahorse carries the babies until they are born.,True,False,,,,,True,"The female deposits eggs in the male's pouch, and he gives birth to the young.",,,,,quiz
+TRUE_FALSE,Animals,Touching a toad gives you warts.,True,False,,,,,False,"Warts come from a virus in people, and toad bumps are just glands in their skin.",,,,,school
+CATEGORIZE,Animals,Sort these animals by what they eat.,Cow = Eats plants,Rabbit = Eats plants,Deer = Eats plants,Lion = Eats meat,Eagle = Eats meat,Crocodile = Eats meat,See the groups,Plant-eaters are called herbivores and meat-eaters are called carnivores.,,,,,school
+PIN,Animals,"Drop a pin on Madagascar, the island that is home to wild lemurs.",-18.7669,46.8691,700,,,,Madagascar,Lemurs live naturally in the wild only on Madagascar.,world,,,,school
+MULTIPLE_CHOICE,Animals,Which is the largest living species of lizard?,Komodo dragon,Green iguana,Gila monster,Bearded dragon,,,Komodo dragon,Komodo dragons can grow longer than two metres and hunt deer and pigs.,,,,,school
+MULTIPLE_CHOICE,Animals,"Which land animal has the longest pregnancy, at nearly two years?",Giraffe,Rhinoceros,Elephant,Hippopotamus,,,Elephant,A mother elephant carries her calf for about 22 months.,,,,,quiz
+MULTIPLE_CHOICE,Animals,What is the traditional name for a group of crows?,Pride,Murder,Parliament,Gaggle,,,Murder,A murder of crows is one of the best-known collective nouns in English.,,,,,quiz
+MULTIPLE_CHOICE,Animals,What kind of animal is an axolotl?,Fish,Reptile,Amphibian,Mollusc,,,Amphibian,The axolotl is a salamander that keeps its gills and stays in the water all its life.,,,,,quiz
+MULTIPLE_CHOICE,Animals,Which animal has the biggest brain on Earth?,Sperm whale,African elephant,Orca,Gorilla,,,Sperm whale,A sperm whale's brain can weigh about five times as much as a human brain.,,,,,quiz
+MULTIPLE_CHOICE,Animals,Which animals are humans' closest living relatives?,Gorillas,Orangutans,Gibbons,Chimpanzees,,,Chimpanzees,Humans share roughly 98 percent of their DNA with chimpanzees and their cousins the bonobos.,,,,,quiz
+TRUE_FALSE,Animals,A starfish has no brain.,True,False,,,,,True,Starfish get by with a ring of nerves and no central brain at all.,,,,,quiz
+TRUE_FALSE,Animals,Sharks have skeletons made of bone.,True,False,,,,,False,"A shark's skeleton is made of light, flexible cartilage, like the tip of your nose.",,,,,school

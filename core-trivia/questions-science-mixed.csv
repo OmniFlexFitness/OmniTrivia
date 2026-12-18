@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Science,Which planet is famous for its bright rings?,Mars,Saturn,Venus,Mercury,,,Saturn,Saturn's rings are made of countless chunks of ice and rock.,,,,,everyday
+MULTIPLE_CHOICE,Science,What do bees collect from flowers to make honey?,Sap,Seeds,Nectar,Water,,,Nectar,Bees turn sugary nectar into honey inside the hive.,,,,,everyday
+MULTIPLE_CHOICE,Science,Which natural material is the hardest in the world?,Ruby,Emerald,Quartz,Diamond,,,Diamond,Diamond is a form of carbon with atoms locked in a very strong grid.,,,,,everyday
+MULTIPLE_CHOICE,Science,Which part of a plant soaks up water from the soil?,Leaves,Roots,Stem,Petals,,,Roots,Roots anchor the plant and pull in water and minerals through tiny root hairs.,,,,,everyday
+MULTIPLE_CHOICE,Science,What is the closest star to Earth?,Sirius,Polaris,The Sun,Betelgeuse,,,The Sun,"The Sun is a star, and every other star is trillions of kilometres farther away.",,,,,everyday
+TRUE_FALSE,Science,Spiders are insects.,True,False,,,,,False,"Spiders have eight legs and belong to the arachnids, while insects have six legs.",,,,,everyday
+SCRAMBLE,Science,Unscramble the force that keeps your feet on the ground.,,,,,,,Gravity,"Gravity pulls everything with mass toward everything else, and Earth pulls hardest on us.",,,,,everyday
+MATCH,Science,Match each animal to its baby.,Cow = Calf,Sheep = Lamb,Horse = Foal,Kangaroo = Joey,,,See the pairs,A baby kangaroo is only about the size of a jellybean when it is born.,,,,,everyday
+CATEGORIZE,Science,Sort these animals into mammals and birds.,Cow = Mammal,Horse = Mammal,Elephant = Mammal,Eagle = Bird,Penguin = Bird,Owl = Bird,See the groups,"A penguin cannot fly but it is still a bird, with feathers and eggs.",,,,,everyday
+PUZZLE,Science,"Put these inventions in order, earliest first.",Printing press,Light bulb,Television,World Wide Web,,,Printing press|Light bulb|Television|World Wide Web,"They arrived around 1450, the 1870s, the 1920s and 1989.",,,,,school
+MULTIPLE_CHOICE,Science,What is the chemical symbol for gold?,Go,Au,Ag,Gd,,,Au,"Au comes from aurum, the Latin word for gold.",,,,,school
+MULTIPLE_CHOICE,Science,Which part of the blood carries oxygen around the body?,White blood cells,Platelets,Antibodies,Red blood cells,,,Red blood cells,Red blood cells use a protein called hemoglobin to haul oxygen.,,,,,school
+MULTIPLE_CHOICE,Science,Which part of a cell is known as its powerhouse?,Ribosome,Chloroplast,Mitochondria,Vacuole,,,Mitochondria,Mitochondria turn food into the energy a cell runs on.,,,,,school
+MULTIPLE_CHOICE,Science,Which is the largest planet in our solar system?,Jupiter,Saturn,Neptune,Earth,,,Jupiter,More than 1000 Earths could fit inside Jupiter.,,,,,school
+MULTIPLE_CHOICE,Science,Which two elements make up table salt?,Sodium and chlorine,Sodium and calcium,Potassium and chlorine,Sulfur and sodium,,,Sodium and chlorine,"Sodium is a violent metal and chlorine a toxic gas, yet together they season your fries.",,,,,school
+MULTIPLE_CHOICE,Science,What kind of energy does a moving object have?,Potential,Thermal,Kinetic,Chemical,,,Kinetic,"A rolling ball has kinetic energy, and the faster it moves the more it has.",,,,,school
+MULTIPLE_CHOICE,Science,What do we call animals that eat only plants?,Carnivores,Herbivores,Omnivores,Insectivores,,,Herbivores,"Cows, rabbits and giraffes are all herbivores.",,,,,school
+MULTIPLE_CHOICE,Science,Which scientist developed the theory of relativity?,Isaac Newton,Charles Darwin,Albert Einstein,Thomas Edison,,,Albert Einstein,Einstein's E = mc2 says a tiny amount of mass holds a huge amount of energy.,,,,,school
+MULTIPLE_CHOICE,Science,What is the center of an atom called?,Electron,Shell,Molecule,Nucleus,,,Nucleus,The nucleus is tiny but holds almost all of an atom's mass.,,,,,school
+TRUE_FALSE,Science,Lightning never strikes the same place twice.,True,False,,,,,False,Tall buildings like the Empire State Building are hit by lightning many times a year.,,,,,school
+TRUE_FALSE,Science,Water boils at a lower temperature on a mountaintop than at sea level.,True,False,,,,,True,"Thinner air means lower pressure, so water boils at a lower temperature up high.",,,,,school
+TRUE_FALSE,Science,Earth has seasons because it is tilted on its axis.,True,False,,,,,True,The tilt changes how directly sunlight hits each half of Earth as it orbits.,,,,,school
+MULTIPLE_CHOICE,Science,What is the lightest element in the periodic table?,Helium,Lithium,Hydrogen,Carbon,,,Hydrogen,Hydrogen is also the most common element in the universe.,,,,,quiz
+MULTIPLE_CHOICE,Science,Which unit is used to measure force?,Joule,Watt,Pascal,Newton,,,Newton,One newton is roughly the weight of a small apple.,,,,,quiz
+MULTIPLE_CHOICE,Science,Which process splits one body cell into two identical cells?,Mitosis,Meiosis,Osmosis,Diffusion,,,Mitosis,Mitosis is how your body grows and heals.,,,,,quiz
+MULTIPLE_CHOICE,Science,Which vitamin does the skin make when exposed to sunlight?,Vitamin C,Vitamin A,Vitamin K,Vitamin D,,,Vitamin D,"Sunlight lets skin produce vitamin D, which is why it is called the sunshine vitamin.",,,,,quiz
+MULTIPLE_CHOICE,Science,Who is called the father of genetics for his work with pea plants?,Louis Pasteur,James Watson,Gregor Mendel,Alexander Fleming,,,Gregor Mendel,Mendel was a monk who tracked traits across thousands of pea plants.,,,,,quiz
+MULTIPLE_CHOICE,Science,Which scientist discovered the antibiotic penicillin in 1928?,Louis Pasteur,Joseph Lister,Alexander Fleming,Edward Jenner,,,Alexander Fleming,Fleming noticed that a mold on a forgotten dish of bacteria had killed the germs around it.,,,,,quiz
+TRUE_FALSE,Science,Humans use only ten percent of their brains.,True,False,,,,,False,"Brain scans show we use virtually all of the brain, just not every region at the same moment.",,,,,quiz
+TRUE_FALSE,Science,An octopus has three hearts.,True,False,,,,,True,Two pump blood through the gills and one pumps it around the body.,,,,,quiz

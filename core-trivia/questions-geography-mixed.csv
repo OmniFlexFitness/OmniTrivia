@@ -1,0 +1,31 @@
+type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit,difficulty
+MULTIPLE_CHOICE,Geography,Which European country is shaped like a boot?,Italy,Spain,Greece,France,,,Italy,Italy's boot shape is one of the easiest outlines to spot on any map.,,,,,everyday
+MULTIPLE_CHOICE,Geography,Which huge desert covers much of North Africa?,Sahara,Gobi,Kalahari,Mojave,,,Sahara,The Sahara is about the size of the entire United States.,,,,,everyday
+MULTIPLE_CHOICE,Geography,In which city would you find the Eiffel Tower?,Paris,Rome,London,Berlin,,,Paris,Gustave Eiffel's company built the tower for the 1889 World's Fair.,,,,,everyday
+MULTIPLE_CHOICE,Geography,Which country is home to the Great Barrier Reef?,Australia,Mexico,Brazil,Japan,,,Australia,It is the largest coral reef system on Earth and can be seen from space.,,,,,everyday
+MULTIPLE_CHOICE,Geography,In which country is Mount Fuji?,Japan,China,Korea,Thailand,,,Japan,Fuji is Japan's tallest peak and a sacred symbol of the country.,,,,,everyday
+TRUE_FALSE,Geography,The Statue of Liberty stands in New York Harbor.,True,False,,,,,True,France gave the statue to the United States in 1886.,,,,,everyday
+TRUE_FALSE,Geography,The Great Wall of China is in Japan.,True,False,,,,,False,The Great Wall stretches across northern China for thousands of miles.,,,,,everyday
+SCRAMBLE,Geography,Unscramble the country that is home to the Taj Mahal.,,,,,,,India,The Taj Mahal was built in Agra as a tomb for an emperor's wife.,,,,,everyday
+PIN,Geography,Drop a pin on the Great Pyramid of Giza.,29.9792,31.1342,700,,,,Giza,"The Great Pyramid was the tallest human-made structure for nearly 4,000 years.",world,,,,everyday
+MULTIPLE_CHOICE,Geography,Which mountain range runs down the west coast of South America?,Andes,Alps,Rockies,Himalayas,,,Andes,The Andes are the longest continental mountain range in the world.,,,,,school
+MULTIPLE_CHOICE,Geography,The Golden Gate Bridge is a landmark in which US city?,San Francisco,Los Angeles,San Diego,Portland,,,San Francisco,The bridge's orange-red towers rise over the bay where San Francisco meets the Pacific.,,,,,school
+MULTIPLE_CHOICE,Geography,Which US state is the largest by area?,Alaska,Texas,California,Montana,,,Alaska,Alaska is more than twice the size of Texas.,,,,,school
+MULTIPLE_CHOICE,Geography,The Panama Canal links the Atlantic Ocean with which other ocean?,Pacific,Indian,Arctic,Southern,,,Pacific,Ships save a long trip around South America by using the canal.,,,,,school
+MULTIPLE_CHOICE,Geography,"Machu Picchu, the ancient Inca city in the mountains, is in which country?",Peru,Chile,Colombia,Bolivia,,,Peru,The Incas built Machu Picchu high in the Andes in the 1400s.,,,,,school
+MULTIPLE_CHOICE,Geography,Cape Town is a major city in which country?,South Africa,Kenya,Nigeria,Egypt,,,South Africa,Table Mountain towers over the city's harbor.,,,,,school
+MULTIPLE_CHOICE,Geography,Which US city is nicknamed the Windy City?,Chicago,Boston,Seattle,Denver,,,Chicago,The nickname may come from the city's boastful politicians as much as its breezes.,,,,,school
+TRUE_FALSE,Geography,Greenland is the largest island in the world.,True,False,,,,,True,Greenland is mostly covered by ice and is far bigger than any other island.,,,,,school
+TRUE_FALSE,Geography,Sydney is the capital city of Australia.,True,False,,,,,False,"Canberra is the capital, chosen as a compromise between Sydney and Melbourne.",,,,,school
+TRUE_FALSE,Geography,Switzerland has a long ocean coastline.,True,False,,,,,False,"Switzerland is landlocked, surrounded entirely by other countries.",,,,,school
+TRUE_FALSE,Geography,Canada has more lakes than any other country.,True,False,,,,,True,"Canada has millions of lakes, more than the rest of the world combined according to some counts.",,,,,school
+MULTI_SELECT,Geography,Which of these countries are in Africa?,Kenya,Peru,Nigeria,Vietnam,,,Kenya|Nigeria,"Kenya and Nigeria are in Africa, while Peru is in South America and Vietnam is in Asia.",,,,,school
+MATCH,Geography,Match each country to its capital.,Canada = Ottawa,Germany = Berlin,Greece = Athens,Portugal = Lisbon,,,See the pairs,Ottawa sits on the border between the Canadian provinces of Ontario and Quebec.,,,,,school
+MULTIPLE_CHOICE,Geography,Which is the longest river in Europe?,Volga,Danube,Rhine,Seine,,,Volga,"The Volga flows through Russia for about 3,500 km into the Caspian Sea.",,,,,quiz
+MULTIPLE_CHOICE,Geography,Which is the deepest lake in the world?,Lake Baikal,Lake Victoria,Lake Superior,Lake Titicaca,,,Lake Baikal,Siberia's Lake Baikal is over a mile deep and holds about a fifth of the world's fresh surface water.,,,,,quiz
+MULTIPLE_CHOICE,Geography,Which West African country is home to the fabled city of Timbuktu?,Mali,Ghana,Senegal,Chad,,,Mali,Timbuktu was a rich center of trade and learning in medieval times.,,,,,quiz
+MULTIPLE_CHOICE,Geography,What is the capital of New Zealand?,Wellington,Auckland,Christchurch,Dunedin,,,Wellington,Auckland is the biggest city but Wellington has been the capital since 1865.,,,,,quiz
+MULTIPLE_CHOICE,Geography,Which is the largest continent by area?,Asia,Africa,North America,Europe,,,Asia,Asia covers nearly a third of all the land on Earth.,,,,,quiz
+MULTIPLE_CHOICE,Geography,Mount Everest sits on the border of Nepal and which other country?,China,India,Bhutan,Pakistan,,,China,"The summit lies on the line between Nepal and Tibet, which is part of China.",,,,,quiz
+MULTIPLE_CHOICE,Geography,Which strait separates Asia from North America?,Bering Strait,Strait of Gibraltar,Strait of Hormuz,Davis Strait,,,Bering Strait,At its narrowest the Bering Strait is only about 85 km wide.,,,,,quiz
+MULTIPLE_CHOICE,Geography,What is the smallest country in the world by area?,Vatican City,Monaco,San Marino,Liechtenstein,,,Vatican City,Vatican City fits entirely inside Rome and covers about 0.44 square km.,,,,,quiz
