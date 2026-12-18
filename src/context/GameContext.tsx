@@ -48,7 +48,8 @@ import {
   editorRowToQuestion,
   moveItem,
   partitionDistinct,
-  replaceUnlocked,
+  replaceTargets,
+  roundsWithoutTypedAnswers,
   uniqueId,
   withFreshIds,
   withReviewIds,
@@ -81,6 +82,7 @@ import {
   randomizeRounds,
   renumberRounds,
   shuffle,
+  shuffleOptions,
   withoutTypedAnswers,
 } from "../services/questionSet";
 import { wheelCategories } from "../services/wheel";
@@ -1775,6 +1777,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         // A new set is a new review: nothing pinned, no draft it belongs to.
         lockedQuestionIds: [],
         reviewDraftId: null,
+        reviewDraftImported: false,
         phase: GamePhase.REVIEW,
       }));
     } catch (error: any) {
@@ -1964,6 +1967,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         importPreview: contents,
         lockedQuestionIds: [],
         reviewDraftId: null,
+        reviewDraftImported: false,
         phase: GamePhase.REVIEW,
       };
     });
@@ -3010,6 +3014,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       importPreview: null,
       lockedQuestionIds: [],
       reviewDraftId: null,
+      reviewDraftImported: false,
       bracket: [],
       championId: null,
       lanes: [],
@@ -3190,7 +3195,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
    * the bug this exists to fix.
    *
    * Placeholders are never an answer here. Generation that falls back
-   * returns its reason, and the caller changes nothing.
+   * returns its reason, and the caller changes nothing — unless the first
+   * attempt already found some good questions: a second attempt that times
+   * out or is rate-limited then ends the loop and those are returned, the
+   * same partial result a second attempt that simply came back short gives,
+   * rather than throwing away questions the host waited two requests for.
+   *
+   * The answers under each question are shuffled on the way out, as
+   * `generateGame` shuffles a generated set (`randomizeRounds`): the model
+   * tends to write the right answer in the same place, and a room learns
+   * that within a round. The questions keep the order they came in; on this
+   * screen the host decides the order.
    */
   const generateDistinct = async (args: {
     category: string;
@@ -3216,6 +3231,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         { avoid, instructions: args.instructions, basis: args.basis },
       );
       if (result.usedFallback) {
+        if (picked.length > 0) break;
         return { ok: false, reason: result.error ?? "Question generation failed." };
       }
       const { picked: fresh, rejected } = partitionDistinct(
@@ -3235,7 +3251,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
           "Couldn't find a question different enough from the others — try a prompt or a different format.",
       };
     }
-    return { ok: true, questions: withFreshIds(picked) };
+    return { ok: true, questions: withFreshIds(picked).map(shuffleOptions) };
   };
 
   /**
@@ -3269,7 +3285,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       format === "any"
         ? allowedFormats()
         : [format ?? original.type ?? QuestionType.MULTIPLE_CHOICE];
-    const everything = avoidListFor(stateRef.current.roundsConfig);
+    // This round's questions last, so a big game's cut never drops them.
+    const everything = avoidListFor(stateRef.current.roundsConfig, (rc) => rc.reviewId === reviewId);
 
     const result = await generateDistinct({
       category: round.category.name,
@@ -3293,10 +3310,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Checked here as well as in the update below, because the update runs
     // later and cannot report back: the question may have been dropped, or
-    // edited by hand, while this one was being written.
+    // edited by hand, while this one was being written. By identity, not id:
+    // a hand edit keeps the id (`updateQuestion`), so an id match would let
+    // the replacement overwrite a typo the host fixed during the wait. Every
+    // change to a question makes a new object, so the very object this
+    // started from still being there means nobody has touched it.
     const stillThere = stateRef.current.roundsConfig
       .find((rc) => rc.reviewId === reviewId)
-      ?.questions.some((q) => q.id === original.id);
+      ?.questions.some((q) => q === original);
     if (!stillThere || stateRef.current.phase !== GamePhase.REVIEW) {
       return {
         ok: false,
@@ -3309,7 +3330,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         prev,
         (rc) => rc.reviewId === reviewId,
         (rc) => {
-          const at = rc.questions.findIndex((q) => q.id === original.id);
+          // The same identity test as above, for an edit that lands between
+          // that check and this update.
+          const at = rc.questions.findIndex((q) => q === original);
           if (at === -1) return null;
           const questions = [...rc.questions];
           questions[at] = replacement;
@@ -3337,6 +3360,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
    * Pinned questions stay in their places and every other slot gets a new
    * question, distinct from the pinned ones, from the questions it replaces
    * and from every other round. `count` makes the round longer or shorter.
+   *
+   * The slots to rewrite are the unpinned questions as they are when the
+   * request goes out, and only those are replaced when the answer arrives
+   * (`replaceTargets`): the screen stays live while Claude writes, so a
+   * question moved in, unpinned or edited by hand in the meantime is kept,
+   * not overwritten or silently deleted. And when fewer come back than were
+   * asked for, the old questions fill the gap up to the length the host
+   * asked for: a round left at its own length is never cut down to the few
+   * that came back.
    */
   const regenerateRound = async (
     roundNumber: number,
@@ -3349,12 +3381,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const lockedIds = new Set(stateRef.current.lockedQuestionIds ?? []);
     const pinned = round.questions.filter((q) => lockedIds.has(q.id));
-    const length = Math.max(1, Math.min(30, opts.count ?? round.questions.length));
-    const needed = length - pinned.length;
-    if (needed <= 0) {
+    const targets = round.questions.filter((q) => !lockedIds.has(q.id));
+    if (targets.length === 0 && (opts.count ?? round.questions.length) <= pinned.length) {
       return {
         ok: false,
         reason: "Every question in this round is pinned — unpin the ones you want rewritten.",
+      };
+    }
+    const length = Math.max(1, Math.min(30, opts.count ?? round.questions.length));
+    const needed = length - pinned.length;
+    if (needed <= 0) {
+      // Questions are unpinned, but the count asked for leaves no room for
+      // them: the box's own minimum does not stop a typed number. Saying
+      // "every question is pinned" here sent the host looking for pins to
+      // take off when the fix is the count.
+      return {
+        ok: false,
+        reason: `This round keeps its ${pinned.length} pinned question${pinned.length === 1 ? "" : "s"}, so it can't be shorter than ${pinned.length} — raise the count, or unpin some.`,
       };
     }
     const otherRounds = stateRef.current.roundsConfig.filter((rc) => rc.reviewId !== reviewId);
@@ -3366,24 +3409,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       difficulty: opts.difficulty ?? stateRef.current.questionDifficulty,
       instructions: cleanInstructions(opts.instructions) || cleanInstructions(round.instructions),
       compareWith: [...round.questions, ...otherRounds.flatMap((rc) => rc.questions)],
-      avoid: avoidListFor(stateRef.current.roundsConfig),
+      avoid: avoidListFor(stateRef.current.roundsConfig, (rc) => rc.reviewId === reviewId),
     });
     if (!result.ok) return result;
 
     if (!stateRef.current.roundsConfig.some((rc) => rc.reviewId === reviewId)) {
       return { ok: false, reason: "That round was dropped while it was being rewritten." };
     }
+    const fresh = result.questions.length;
+    // Old questions kept when the fresh ones run out: enough to reach the
+    // length asked for, never more than there were. Left at its own length,
+    // a short result keeps every old question it did not replace; asked for
+    // a shorter round, the round still ends at the length chosen.
+    const keepLeftovers = Math.max(0, Math.min(targets.length - fresh, needed - fresh));
     setState((prev) =>
       withRoundQuestions(
         prev,
         (rc) => rc.reviewId === reviewId,
         // The pins as they stand now, not as they stood when this started.
-        (rc) => replaceUnlocked(rc.questions, prev.lockedQuestionIds ?? [], result.questions),
+        (rc) => replaceTargets(rc.questions, prev.lockedQuestionIds ?? [], targets, result.questions, keepLeftovers),
       ),
     );
-    return result.questions.length < needed
-      ? { ok: true, note: `Only ${result.questions.length} of ${needed} came back different enough from the rest.` }
-      : { ok: true };
+    if (fresh >= needed) return { ok: true };
+    return {
+      ok: true,
+      note:
+        `Only ${fresh} of ${needed} came back different enough from the rest` +
+        (keepLeftovers > 0
+          ? ` — ${keepLeftovers} of the old question${keepLeftovers === 1 ? "" : "s"} stayed in ${keepLeftovers === 1 ? "its slot" : "their slots"}.`
+          : "."),
+    };
   };
 
   /** More questions on the end of a round, each one new to the whole game. */
@@ -3405,7 +3460,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       difficulty: opts.difficulty ?? stateRef.current.questionDifficulty,
       instructions: cleanInstructions(opts.instructions) || cleanInstructions(round.instructions),
       compareWith: stateRef.current.roundsConfig.flatMap((rc) => rc.questions),
-      avoid: avoidListFor(stateRef.current.roundsConfig),
+      avoid: avoidListFor(stateRef.current.roundsConfig, (rc) => rc.reviewId === reviewId),
     });
     if (!result.ok) return result;
 
@@ -3593,7 +3648,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     questionDifficulty: current.questionDifficulty,
     lockedQuestionIds: current.lockedQuestionIds ?? [],
     contentWarning: current.contentWarning,
-    imported: Boolean(current.importPreview && current.importPreview.length > 0),
+    // An import still open says so itself; a set loaded from a draft has no
+    // importer's file any more, so the draft it came from says it instead —
+    // or every autosave and re-save of a loaded import was labelled
+    // "generated".
+    imported:
+      Boolean(current.importPreview && current.importPreview.length > 0) || Boolean(current.reviewDraftImported),
     linkedDraftId: current.reviewDraftId ?? null,
   });
 
@@ -3614,6 +3674,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     state.lockedQuestionIds,
     state.questionDifficulty,
     state.contentWarning,
+    // A save links the autosave to the draft it was saved as. Without this,
+    // a save followed by a reload (and no other change) left the autosave
+    // unlinked, so RESUME reopened it with no draft and the next SAVE DRAFT
+    // made a second copy instead of saving over the first.
+    state.reviewDraftId,
   ]);
 
   const saveReviewDraft = (name?: string): SaveDraftResult => {
@@ -3631,16 +3696,44 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   const loadReviewDraft = (id: string): ReviewResult => {
     const draft = getDraft(id);
     if (!draft) return { ok: false, reason: "That draft could not be read, so nothing was loaded." };
+
+    // A draft saved on a night typed answers were on still holds them, and
+    // nothing after review filters them out. Every other way into review
+    // keeps them out while the switch is off (the import's
+    // `withoutTypedAnswers`, generation's `formatsToGenerate`), so a draft is
+    // held to the same switch, and the host told what was left out.
+    const typedOff = !stateRef.current.typedAnswersEnabled;
+    const { rounds, dropped } = typedOff
+      ? roundsWithoutTypedAnswers(draft.roundsConfig)
+      : { rounds: [...draft.roundsConfig], dropped: 0 };
+    if (rounds.length === 0) {
+      return {
+        ok: false,
+        reason:
+          "Every question in this draft is a typed answer, and typed answers are switched off. Switch them on at game setup to open it.",
+      };
+    }
+    const roundsConfig = withReviewIds(renumberRounds(rounds));
+    const typedNote =
+      dropped > 0
+        ? `${dropped} typed-answer question(s) were left out because typed answers are switched off (the switch is at game setup).`
+        : null;
+    const contentWarning =
+      [draft.contentWarning, typedNote].filter((line): line is string => Boolean(line)).join(" ") || null;
+
     setState((prev) => ({
       ...prev,
       isHost: true,
-      roundsConfig: withReviewIds(draft.roundsConfig),
-      totalRounds: draft.totalRounds,
-      questionsPerRound: draft.questionsPerRound,
+      roundsConfig,
+      totalRounds: dropped > 0 ? roundsConfig.length : draft.totalRounds,
+      questionsPerRound: dropped > 0 ? longestRound(roundsConfig) : draft.questionsPerRound,
       questionDifficulty: draft.questionDifficulty,
       lockedQuestionIds: draft.lockedQuestionIds ?? [],
-      contentWarning: draft.contentWarning ?? null,
+      contentWarning,
       reviewDraftId: id === AUTOSAVE_ID ? (draft.linkedDraftId ?? null) : draft.id,
+      // The importer's file does not come back, but that the set came from
+      // one does: see `draftInput`.
+      reviewDraftImported: draft.source !== "generated",
       importPreview: null,
       loading: false,
       error: null,

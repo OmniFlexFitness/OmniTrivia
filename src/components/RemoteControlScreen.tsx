@@ -74,7 +74,7 @@ import Button from "./Button";
 import ThemeToggle from "./ThemeToggle";
 import CodeRedBadge from "./CodeRedBadge";
 import NeonNoelBadge from "./NeonNoelBadge";
-import { readThemePreference, themeInfo, useApplyTheme } from "../services/theme";
+import { themeInfo, useApplyTheme } from "../services/theme";
 import {
   AlertTriangle,
   ArrowRight,
@@ -2035,8 +2035,11 @@ const RemoteControlScreen: React.FC = () => {
   );
 
   // The host's theme, as the host window last published it. Before it has,
-  // this device's own — a host signing in on their own tablet.
-  useApplyTheme(snapshot?.theme, readThemePreference());
+  // neon, like every other window that has heard nothing yet. Not this
+  // device's `readThemePreference()`: that is the seasonal theme a new game
+  // opens in, not the room's, and in December it would paint Neon Noel here
+  // until the first snapshot corrected it. See DEFAULT_THEME.
+  useApplyTheme(snapshot?.theme);
 
   if (
     !link.pin ||

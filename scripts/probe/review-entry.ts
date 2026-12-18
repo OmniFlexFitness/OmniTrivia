@@ -12,14 +12,20 @@
  *   2. Picking distinct candidates refuses duplicates of what is there and of
  *      each other, and "same idea" mode refuses only the original word for word.
  *   3. Moving and pinning: a move is a move, a drag's new order reads back as
- *      one, and a category rewrite keeps pinned questions where they were.
+ *      one, and a category rewrite keeps pinned questions where they were —
+ *      and replaces only the slots it was asked for, keeping a question moved
+ *      in, unpinned or edited during the wait, and the old questions a short
+ *      result did not replace.
  *   4. The request the model is sent carries the avoid list, the host's
  *      prompt and the "same idea" block when asked to, and nothing extra
  *      when not; the expert level is there and briefed like the others.
- *   5. Drafts round-trip, and a malformed one is skipped rather than loaded.
+ *   5. Drafts round-trip, and a malformed one is skipped rather than loaded;
+ *      an unsaved autosave is told apart from one a saved draft already
+ *      holds; a draft opened with typed answers off loses its typed ones.
  *   6. A hand-written question is read by the importer's own rules: a good row
  *      converts, a bad one is refused with the importer's reason, and every
- *      format opened in the editor and saved unchanged is the same question.
+ *      format opened in the editor and saved unchanged is the same question,
+ *      its picture, clock and margin included.
  *   7. A reviewed set downloads as a CSV that imports back as the same set.
  *
  * Run it with `npm run check-review-tools`.
@@ -37,8 +43,10 @@ import {
   partitionDistinct,
   pickDistinct,
   questionToEditorRow,
+  replaceTargets,
   replaceUnlocked,
   roundsForExport,
+  roundsWithoutTypedAnswers,
   similarity,
   withReviewIds,
 } from "../../src/services/reviewTools";
@@ -46,6 +54,7 @@ import {
   AUTOSAVE_ID,
   DRAFTS_KEY,
   MAX_DRAFTS,
+  autosaveIsSaved,
   buildDraft,
   clearAutosave,
   defaultDraftName,
@@ -190,6 +199,28 @@ check(
   avoid[0] === "What is the capital of France? (answer: Paris)" && avoid[1] === "Bats are blind. (answer: False)",
   avoid.join(" | "),
 );
+// An 80-question game: ten rounds of eight. The request keeps the last sixty
+// lines, so writing for round 1 used to drop all of round 1 from the prompt.
+const bigGame: RoundConfig[] = Array.from({ length: 10 }, (_, r) => ({
+  roundNumber: r + 1,
+  category: CHRISTMAS_CATEGORY,
+  reviewId: `big-${r + 1}`,
+  questions: Array.from({ length: 8 }, (_, i) => mc(`Round ${r + 1} question ${i + 1}?`, ["A", "B", "C", "D"], 0)),
+}));
+const focused = avoidListFor(bigGame, (round) => round.reviewId === "big-1");
+const bigRequest = buildGenerationRequest("Christmas", 3, [QuestionType.MULTIPLE_CHOICE], "school", { avoid: focused });
+check(
+  "the round being written for goes last in the avoid list, so a big game's cut keeps it",
+  focused.length === 80 &&
+    focused.slice(-8).every((line) => line.startsWith("Round 1 question")) &&
+    bigRequest.includes("Round 1 question 1? (answer: A)") &&
+    bigRequest.includes("Round 1 question 8? (answer: A)") &&
+    !bigRequest.includes("Round 2 question 1?"),
+);
+check(
+  "without a focus the avoid list is the game in round order, as before",
+  avoidListFor(bigGame)[0].startsWith("Round 1 question 1") && avoidListFor(bigGame)[79].startsWith("Round 10 question 8"),
+);
 
 /* ------------------------------------------------------------------ *
  * 3. Moving, dragging and pinning
@@ -223,6 +254,40 @@ check(
 check(
   "asked for a shorter one, unpinned slots with nothing to fill them go",
   replaceUnlocked([p1, p2, p3], new Set([p3.id]), [f1]).map((q) => q.id).join(",") === [f1.id, p3.id].join(","),
+);
+// What a category rewrite does when the answer lands on a round that moved on
+// while Claude was writing. The targets are the unpinned questions as they
+// were when the request went out.
+const [a, b, c, x, y] = [nile, mercury, redPlanet, capital, tfA];
+const [n1, n2, n3] = [tfB, tfC, mc("Which ocean is largest?", ["Pacific", "Atlantic", "Indian", "Arctic"], 0)];
+check(
+  "a question moved into the round during the wait is kept, not dropped for want of a fresh one",
+  replaceTargets([a, b, c, x], [], [a, b, c], [n1, n2, n3], 0).map((q) => q.id).join(",") ===
+    [n1.id, n2.id, n3.id, x.id].join(","),
+);
+check(
+  "a question unpinned during the wait keeps its slot and uses up no fresh question",
+  replaceTargets([a, y, b], [], [a, b], [n1, n2], 0).map((q) => q.id).join(",") === [n1.id, y.id, n2.id].join(","),
+);
+const aEdited = { ...a, text: "Which river is the longest in the world?" };
+check(
+  "a question edited by hand during the wait is kept: same id, but not the question that was sent",
+  replaceTargets([aEdited, b], [], [a, b], [n1, n2], 1).map((q) => q.id).join(",") === [aEdited.id, n1.id, n2.id].join(",") &&
+    replaceTargets([aEdited, b], [], [a, b], [n1, n2], 1)[0] === aEdited,
+);
+check(
+  "a question pinned during the wait stays as it is",
+  replaceTargets([a, b], [a.id], [a, b], [n1, n2], 0).map((q) => q.id).join(",") === [a.id, n1.id, n2.id].join(","),
+);
+check(
+  "a short result at the round's own length keeps the old questions it did not replace",
+  replaceTargets([a, b, c, x], [], [a, b, c, x], [n1], 3).map((q) => q.id).join(",") === [n1.id, b.id, c.id, x.id].join(","),
+);
+check(
+  "a round shortened on purpose still ends at the length chosen, short result or not",
+  // Four unpinned, the host asked for two, one came back: one old one stays.
+  replaceTargets([a, b, c, x], [], [a, b, c, x], [n1], 1).map((q) => q.id).join(",") === [n1.id, b.id].join(",") &&
+    replaceTargets([a, b, c, x], [], [a, b, c, x], [n1, n2], 0).map((q) => q.id).join(",") === [n1.id, n2.id].join(","),
 );
 const keyed = withReviewIds([
   { roundNumber: 1, category: CHRISTMAS_CATEGORY, questions: [p1] },
@@ -261,7 +326,7 @@ const many = buildGenerationRequest("Science", 3, types, "school", {
   avoid: Array.from({ length: 90 }, (_, i) => `Question number ${i}`),
 });
 check(
-  "a long game's avoid list keeps the newest sixty",
+  "a long game's avoid list keeps the last sixty lines (see avoidListFor for what goes last)",
   many.includes("60. Question number 89") && !many.includes("Question number 29\n") && !many.includes("61. "),
 );
 const withPrompt = buildGenerationRequest("Movies", 2, types, "quiz", {
@@ -388,6 +453,46 @@ check("a deleted draft is gone", listDrafts().length === MAX_DRAFTS - 1 && getDr
 window.localStorage.setItem(DRAFTS_KEY, JSON.stringify([{ junk: true }, ...JSON.parse(window.localStorage.getItem(DRAFTS_KEY)!)]));
 check("junk in the stored list is skipped", listDrafts().length === MAX_DRAFTS - 1);
 
+const savedOnce = saveDraft(input, { name: "Kept" });
+const keptDraft = savedOnce.ok ? savedOnce.draft : null;
+const linkedAutosave = buildDraft({ ...input, linkedDraftId: keptDraft?.id ?? null }, { id: AUTOSAVE_ID });
+const editedAutosave = buildDraft(
+  { ...input, roundsConfig: input.roundsConfig.slice(0, 1), linkedDraftId: keptDraft?.id ?? null },
+  { id: AUTOSAVE_ID },
+);
+const unlinkedAutosave = buildDraft(input, { id: AUTOSAVE_ID });
+check(
+  "an autosave a saved draft already holds is safe to replace; an unsaved or since-edited one is not",
+  keptDraft !== null &&
+    autosaveIsSaved(linkedAutosave, listDrafts()) &&
+    !autosaveIsSaved(editedAutosave, listDrafts()) &&
+    !autosaveIsSaved(unlinkedAutosave, listDrafts()),
+);
+const typedRounds: RoundConfig[] = [
+  {
+    roundNumber: 1,
+    category: CHRISTMAS_CATEGORY,
+    questions: [
+      capital,
+      { ...mc("Which gas do plants take in?", ["Carbon dioxide"], 0), type: QuestionType.TYPE_ANSWER },
+    ],
+  },
+  {
+    roundNumber: 2,
+    category: CHRISTMAS_CATEGORY,
+    questions: [{ ...mc("Spell reindeer", ["reindeer"], 0), type: QuestionType.TYPE_ANSWER }],
+  },
+];
+const untyped = roundsWithoutTypedAnswers(typedRounds);
+check(
+  "a draft opened with typed answers off loses its typed questions, and a round left empty",
+  untyped.dropped === 2 &&
+    untyped.rounds.length === 1 &&
+    untyped.rounds[0].questions.length === 1 &&
+    untyped.rounds[0].questions[0] === capital &&
+    roundsWithoutTypedAnswers([typedRounds[1]]).rounds.length === 0,
+);
+
 check(
   "the autosave is its own slot, read back by its own id, and cleared",
   writeAutosave(input) &&
@@ -435,11 +540,11 @@ check(
 const everyFormat = parseImportData(
   [
     "type,category,question,option1,option2,option3,option4,option5,option6,correctAnswer,explanation,image,margin,unit,timeLimit",
-    "MULTIPLE_CHOICE,Science,Which planet is red?,Mars,Venus,Jupiter,Mercury,,,Mars,Iron oxide.,,,,",
+    "MULTIPLE_CHOICE,Science,Which planet is red?,Mars,Venus,Jupiter,Mercury,,,Mars,Iron oxide.,https://example.com/mars.png,,,45",
     "MULTI_SELECT,Science,Which are gas giants?,Jupiter,Mars,Saturn,Venus,,,Jupiter|Saturn,,,,,",
     "TRUE_FALSE,Science,Sound travels faster in water than in air.,,,,,,,True,,,,,",
     "TYPE_ANSWER,Science,Which gas do plants take in?,Carbon dioxide,CO2,,,,,Carbon dioxide,,,,,",
-    "SLIDER,History,In what year did Apollo 11 land?,1950,1990,1,1968,1970,,1969,,,,,",
+    "SLIDER,History,In what year did Apollo 11 land?,1950,1990,1,1968,1970,,1969,,,high,,",
     "RANGE,Geography,How tall is Everest in metres?,5000,10000,10,,,,8849,,,,m,",
     "NUMBER,Science,How many days are in a leap year?,,,,,,,366,,,,days,",
     "PIN,Geography,Drop a pin on Paris,48.8566,2.3522,600,,,,Paris,,world,,,",
@@ -459,6 +564,25 @@ check(
   "every format opened in the editor and saved unchanged is the same question",
   all.length === Object.values(QuestionType).length && unchanged.length === all.length,
   all.filter((q) => !unchanged.includes(q)).map((q) => q.type).join(", "),
+);
+const pictured = all.find((q) => q.type === QuestionType.MULTIPLE_CHOICE)!;
+const margined = all.find((q) => q.type === QuestionType.SLIDER)!;
+// What the editor sends when only the question text was changed: the row it
+// opened with, plus the typo fix.
+const typoFix = (q: Question) => {
+  const row = questionToEditorRow(q);
+  const result = editorRowToQuestion({ ...row, question: `${row.question} ` }, q.category, q.id);
+  return "question" in result ? result.question : null;
+};
+check(
+  "an edit keeps the picture, the clock and the margin the editor has no box for",
+  pictured.image === "https://example.com/mars.png" &&
+    pictured.timeLimit === 45 &&
+    margined.margin === "high" &&
+    typoFix(pictured)?.image === pictured.image &&
+    typoFix(pictured)?.timeLimit === 45 &&
+    typoFix(margined)?.margin === "high",
+  JSON.stringify({ image: pictured.image, timeLimit: pictured.timeLimit, margin: margined.margin }),
 );
 
 /* ------------------------------------------------------------------ *

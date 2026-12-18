@@ -86,6 +86,13 @@ const QuestionEditor: React.FC<{
       explanation,
       unit: NUMBER_TYPES.has(type) ? unit : '',
       map: type === QuestionType.PIN ? map : '',
+      // Cells this form has no box for, passed back exactly as they came in,
+      // so saving an edit keeps an imported question's picture, clock and
+      // margin. A question turned into a PIN drops its picture: the map is
+      // a PIN's picture.
+      picture: type === QuestionType.PIN ? '' : start.picture ?? '',
+      timeLimit: start.timeLimit ?? '',
+      margin: start.margin ?? '',
     };
     const result = onSubmit(row);
     if (!result.ok) setError(result.reason);

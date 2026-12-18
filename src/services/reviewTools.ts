@@ -239,9 +239,25 @@ export const avoidLine = (question: Question): string => {
   return answer ? `${question.text} (answer: ${answer})` : question.text;
 };
 
-/** Every question in the game, as the avoid list a regeneration sends. */
-export const avoidListFor = (rounds: readonly RoundConfig[]): string[] =>
-  rounds.flatMap((round) => round.questions.map(avoidLine));
+/**
+ * Every question in the game, as the avoid list a regeneration sends.
+ *
+ * The request keeps only the LAST sixty lines of this list
+ * (`buildGenerationRequest`), so the order is the priority. With `focus`,
+ * that round's questions go last, after every other round, and so they are
+ * the ones a big game never cuts: writing for round 1 of an 80-question game,
+ * the model is still told what round 1 already asks, and it is the far-off
+ * rounds that fall off instead. Without it, the rounds in game order.
+ */
+export const avoidListFor = (
+  rounds: readonly RoundConfig[],
+  focus?: (round: RoundConfig) => boolean,
+): string[] => {
+  if (!focus) return rounds.flatMap((round) => round.questions.map(avoidLine));
+  const others = rounds.filter((round) => !focus(round));
+  const target = rounds.filter((round) => focus(round));
+  return [...others, ...target].flatMap((round) => round.questions.map(avoidLine));
+};
 
 /* ------------------------------------------------------------------ *
  * Rearranging a round
@@ -307,6 +323,72 @@ export const replaceUnlocked = (
   return [...out, ...queue];
 };
 
+/**
+ * A round rewritten when the new questions arrive, by the plan made when
+ * they were asked for.
+ *
+ * `replaceUnlocked` works out the slots to fill from the round as it is when
+ * the answer lands, but the number asked for was worked out from the round as
+ * it was when the request went out, and the review screen stays live in
+ * between. So a question moved into the round during the wait, one unpinned
+ * during it, or one fixed by hand during it, took a fresh question meant for
+ * another slot or was silently deleted once they ran out. Here only the
+ * `targets` — the unpinned questions as they stood when the request went out,
+ * matched by identity, so an edited question (same id, new object) is no
+ * longer one — are replaced. Anything else in the round now is kept where it
+ * is: pins, newcomers, questions unpinned since, and hand edits.
+ *
+ * Fresh questions fill the targets in order; any left over go on the end (the
+ * host asked for a longer round). When they run out first — a partial result,
+ * or a shorter round on purpose — up to `keepLeftovers` of the remaining
+ * targets stay as they were, in order, and the rest go. The caller works that
+ * number out from what the host asked for, so a round left at its own length
+ * keeps its old questions rather than shrinking to the few that came back,
+ * and a round the host shortened is shortened to the length they chose.
+ */
+export const replaceTargets = (
+  questions: readonly Question[],
+  lockedIds: ReadonlySet<string> | readonly string[],
+  targets: readonly Question[],
+  fresh: readonly Question[],
+  keepLeftovers: number,
+): Question[] => {
+  const locked = lockedIds instanceof Set ? lockedIds : new Set(lockedIds as readonly string[]);
+  const wanted = new Set(targets);
+  const queue = [...fresh];
+  let keep = Math.max(0, keepLeftovers);
+  const out: Question[] = [];
+  for (const question of questions) {
+    // Pinned since the request went out: the host has said keep it.
+    if (!wanted.has(question) || locked.has(question.id)) out.push(question);
+    else if (queue.length > 0) out.push(queue.shift()!);
+    else if (keep > 0) {
+      out.push(question);
+      keep -= 1;
+    }
+  }
+  return [...out, ...queue];
+};
+
+/**
+ * The rounds with their typed-answer questions taken out, a round left empty
+ * dropped, and how many went: `withoutTypedAnswers` for a set that is already
+ * rounds — a saved draft, opened on a night typed answers are off.
+ */
+export const roundsWithoutTypedAnswers = (
+  rounds: readonly RoundConfig[],
+): { rounds: RoundConfig[]; dropped: number } => {
+  let dropped = 0;
+  const kept = rounds
+    .map((round) => {
+      const questions = round.questions.filter((question) => question.type !== QuestionType.TYPE_ANSWER);
+      dropped += round.questions.length - questions.length;
+      return questions.length === round.questions.length ? round : { ...round, questions };
+    })
+    .filter((round) => round.questions.length > 0);
+  return { rounds: kept, dropped };
+};
+
 /* ------------------------------------------------------------------ *
  * Ids
  * ------------------------------------------------------------------ */
@@ -353,6 +435,20 @@ export interface EditorRow {
   unit?: string;
   /** PIN: "world", "usa", or a picture's https URL. */
   map?: string;
+  /*
+   * The cells the editor has no box for, carried through untouched so a
+   * save does not erase them: an imported question's picture (any format
+   * but PIN, whose picture is `map`), its own clock and its answer margin.
+   * Without these, fixing a typo in an imported picture question took the
+   * picture away, put it back on the default clock and graded a slider
+   * exact-only.
+   */
+  /** Any format but PIN: the picture shown with the question. */
+  picture?: string;
+  /** The question's own time limit in seconds, as its sheet cell holds it. */
+  timeLimit?: string;
+  /** SLIDER, RANGE, NUMBER: the answer margin, as its sheet cell holds it. */
+  margin?: string;
 }
 
 /** An editor row through the importer's converter, exactly as a sheet row. */
@@ -365,7 +461,9 @@ export const editorRowToQuestion = (row: EditorRow, category: string, id: string
     correctAnswer: row.correctAnswer ?? "",
     explanation: row.explanation ?? "",
     unit: row.unit ?? "",
-    image: row.type === QuestionType.PIN ? (row.map ?? "").trim() || "world" : "",
+    image: row.type === QuestionType.PIN ? (row.map ?? "").trim() || "world" : (row.picture ?? "").trim(),
+    margin: row.margin ?? "",
+    timeLimit: row.timeLimit ?? "",
   };
   if (!sheetRow.question.trim()) return { skip: "the question is empty" };
   return rowToQuestion(sheetRow, id);
@@ -388,6 +486,11 @@ export const questionToEditorRow = (question: Question): EditorRow => {
     question: question.text,
     explanation: question.explanation ?? "",
     unit: question.unit ?? "",
+    // Cells the editor only carries (see EditorRow), read the way the CSV
+    // export reads them (`questionToRow`). A PIN's picture is its map.
+    picture: type === QuestionType.PIN ? "" : (question.image ?? ""),
+    timeLimit: question.timeLimit ? String(question.timeLimit) : "",
+    margin: question.margin ?? "",
   };
   const options = question.options ?? [];
 

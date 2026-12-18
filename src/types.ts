@@ -639,6 +639,13 @@ export interface GameState {
    * second SAVE DRAFT overwrites that draft rather than piling up copies.
    */
   reviewDraftId?: string | null;
+  /**
+   * Whether the set on the review screen came from an import, when it was
+   * loaded from a draft. An import in progress says so through
+   * `importPreview`, but a loaded draft has no importer's file, and without
+   * this every later save of an imported draft was labelled "generated".
+   */
+  reviewDraftImported?: boolean;
 }
 
 /**

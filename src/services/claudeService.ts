@@ -303,8 +303,9 @@ export interface GenerationOptions {
 export const MAX_INSTRUCTIONS_LENGTH = 500;
 
 /** How many earlier questions the avoid list carries, and how much of each.
- * A fifteen-round game is about a hundred questions; the newest sixty, each
- * cut to a line, is enough to steer by and keeps the request small. */
+ * A fifteen-round game is about a hundred questions; the last sixty of the
+ * list (see `avoidListFor` for what it puts last), each cut to a line, is
+ * enough to steer by and keeps the request small. */
 const MAX_AVOID_ENTRIES = 60;
 const MAX_AVOID_CHARS = 160;
 
@@ -388,7 +389,10 @@ export const buildGenerationRequest = (
       `${answer ? ` (answer: ${answer})` : ""}`;
   }
 
-  // Newest last in the game, so the newest are the ones kept when it is cut.
+  // The END of the list is what survives the cut, so callers put what
+  // matters most last: `avoidListFor` puts the round being written for after
+  // every other round, so in a big game it is the far-off rounds that drop
+  // out, never the category the model is writing for.
   const avoid = [...new Set((options.avoid ?? []).map((text) => clip(text, MAX_AVOID_CHARS)).filter(Boolean))]
     .slice(-MAX_AVOID_ENTRIES);
   if (avoid.length > 0) {

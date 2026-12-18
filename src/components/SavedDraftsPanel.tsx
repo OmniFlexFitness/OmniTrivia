@@ -4,6 +4,7 @@ import { useGame } from '../context/GameContext';
 import {
   AUTOSAVE_ID,
   ReviewDraft,
+  autosaveIsSaved,
   listDrafts,
   readAutosave,
 } from '../services/drafts';
@@ -33,18 +34,40 @@ const SOURCE_LABEL: Record<ReviewDraft['source'], string> = {
  * unsaved review left behind by a reload — so a host who has never saved
  * one never sees an empty box. LOAD goes straight to the review screen with
  * the set exactly as it was saved, ready to edit or approve.
+ *
+ * `blockedReason` is the setup screen's own refusal — a host password too
+ * short to be one. GENERATE and IMPORT already stop on it; LOAD has to as
+ * well, because a loaded draft is one APPROVE away from a room, and the room
+ * would be opened with that password.
  */
-const SavedDraftsPanel: React.FC = () => {
+const SavedDraftsPanel: React.FC<{ blockedReason?: string | null }> = ({ blockedReason = null }) => {
   const { loadReviewDraft, deleteReviewDraft } = useGame();
   // Read once and re-read after a delete; nothing else writes drafts while
   // the setup screen is up.
   const [drafts, setDrafts] = useState<ReviewDraft[]>(listDrafts);
   const [autosave, setAutosave] = useState<ReviewDraft | null>(readAutosave);
   const [error, setError] = useState<string | null>(null);
+  // A draft the host asked to load that would overwrite the unsaved review:
+  // waiting on "Load anyway".
+  const [confirming, setConfirming] = useState<ReviewDraft | null>(null);
 
   if (drafts.length === 0 && !autosave) return null;
 
-  const load = (id: string) => {
+  const load = (id: string, confirmed = false) => {
+    if (blockedReason) {
+      setError(blockedReason);
+      return;
+    }
+    // Opening any draft starts autosaving it into the one autosave slot, so
+    // an unsaved review sitting there would be gone a second later — and the
+    // way back to this screen (RESTART) clears it anyway. Ask first, unless
+    // what the autosave holds is already kept in a saved draft.
+    const draft = drafts.find((d) => d.id === id);
+    if (!confirmed && draft && autosave && !autosaveIsSaved(autosave, drafts)) {
+      setConfirming(draft);
+      return;
+    }
+    setConfirming(null);
     const result = loadReviewDraft(id);
     if (!result.ok) setError(result.reason);
   };
@@ -79,7 +102,9 @@ const SavedDraftsPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => load(AUTOSAVE_ID)}
-              className={`${rowButton} border-neon-yellow text-neon-yellow hover:bg-neon-yellow/10`}
+              disabled={Boolean(blockedReason)}
+              title={blockedReason ?? undefined}
+              className={`${rowButton} border-neon-yellow text-neon-yellow hover:bg-neon-yellow/10 disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               Resume
             </button>
@@ -112,7 +137,9 @@ const SavedDraftsPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => load(draft.id)}
-              className={`${rowButton} border-neon-blue text-neon-blue hover:bg-neon-blue/10`}
+              disabled={Boolean(blockedReason)}
+              title={blockedReason ?? undefined}
+              className={`${rowButton} border-neon-blue text-neon-blue hover:bg-neon-blue/10 disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               Load
             </button>
@@ -128,6 +155,31 @@ const SavedDraftsPanel: React.FC = () => {
           </div>
         </div>
       ))}
+
+      {confirming && autosave && (
+        <div role="alert" className="rounded-lg border border-amber-400/60 bg-amber-400/5 px-3 py-2 space-y-2">
+          <p className="text-xs text-amber-300">
+            Loading "{confirming.name}" replaces the unsaved review from {savedWhen(autosave.savedAt)} —
+            it was never saved, and it can't be brought back. Resume it and SAVE DRAFT first to keep it.
+          </p>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => load(confirming.id, true)}
+              className={`${rowButton} border-amber-400 text-amber-300 hover:bg-amber-400/10`}
+            >
+              Load anyway
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(null)}
+              className={`${rowButton} border-slate-600 text-slate-400 hover:text-white`}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {error && <p role="alert" className="text-xs text-amber-300">{error}</p>}
       <p className="text-xs text-slate-500">

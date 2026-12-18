@@ -354,6 +354,25 @@ export const readAutosave = (): ReviewDraft | null => {
   }
 };
 
+/**
+ * Whether the autosave holds nothing that is not already kept in a saved
+ * draft: it is linked to one, and that draft has the same questions, in the
+ * same order, with the same pins.
+ *
+ * The autosave is a single slot, and opening any draft starts writing that
+ * slot again within a second. When the autosave is the only copy of a review
+ * (never saved, or edited since its last save), loading something else
+ * destroys it — so the setup screen asks first, unless this says there is
+ * nothing to lose.
+ */
+export const autosaveIsSaved = (autosave: ReviewDraft, drafts: readonly ReviewDraft[]): boolean => {
+  const linked = autosave.linkedDraftId ? drafts.find((draft) => draft.id === autosave.linkedDraftId) : undefined;
+  if (!linked) return false;
+  const shape = (draft: ReviewDraft) =>
+    JSON.stringify({ rounds: draft.roundsConfig, pins: [...(draft.lockedQuestionIds ?? [])].sort() });
+  return shape(linked) === shape(autosave);
+};
+
 export const writeAutosave = (input: DraftInput): boolean =>
   input.roundsConfig.length > 0 &&
   write(

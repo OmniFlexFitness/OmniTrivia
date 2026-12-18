@@ -134,7 +134,13 @@ const HostConfigScreen: React.FC = () => {
           {/* A set already shaped on the review screen, kept on this device.
               First, because a host with one usually came back for it. Renders
               nothing when there are no drafts. */}
-          <SavedDraftsPanel />
+          <SavedDraftsPanel
+            blockedReason={
+              passwordTooShort
+                ? `The host password needs at least ${MIN_HOST_PASSWORD_LENGTH} characters before a draft can be opened.`
+                : null
+            }
+          />
 
           <div>
             <label className="block text-slate-400 mb-2 text-sm uppercase tracking-wider">Game Name</label>

@@ -64,7 +64,19 @@ const ThemeToggle: React.FC<{
           : 0;
     if (!step) return;
     event.preventDefault();
-    const target = THEMES[(index + step + THEMES.length) % THEMES.length];
+    // Step from the card that has focus, not from the `theme` prop. On the
+    // remote the prop only changes when the host's next snapshot arrives, so
+    // two quick presses would both step from the old theme: the second would
+    // re-send the first one's target and leave the host on Code Red when they
+    // were walking to Neon Noel. The focused card is where the last press
+    // left them, whatever the room has caught up to. With nothing focused
+    // inside the group (a press before any card took focus), the prop it is.
+    const focusedId = (event.target as HTMLElement | null)
+      ?.closest<HTMLElement>("[data-theme-id]")
+      ?.dataset.themeId;
+    const focusedIndex = THEMES.findIndex((entry) => entry.id === focusedId);
+    const from = focusedIndex === -1 ? index : focusedIndex;
+    const target = THEMES[(from + step + THEMES.length) % THEMES.length];
     onChange(target.id);
     const group = event.currentTarget;
     // Focus follows the choice once React has re-rendered the checked card.
