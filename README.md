@@ -150,8 +150,16 @@ a free-for-all under it, because it is that format's rounds it groups:
 - **The same pool for the whole match.** The field is held from a match's
   first category to its last. A latecomer the host deals in mid-match is
   marked *in from the next match* and seated when it opens; on the wheel that
-  opens a match, or between matches, they are seated at once. In the last
-  match there is no next one, so the host is told they cannot be dealt in.
+  opens a match, or between matches, they are seated at once. The last
+  match has no next one, so it seats them partway through instead, credited
+  the lowest score anybody made in each category they missed (kept on the
+  round they joined, as `lateCredits`) — so they can still win it. Only the
+  game's final category, with no round after it, turns them away.
+- **Late credit, in every format.** A latecomer dealt in is credited the
+  lowest total and the lowest redemption score among the players still in
+  the game (away players and a host who is not answering excluded): level
+  with last place, ahead of nobody, and once only (`creditLatecomer` in
+  `src/services/latecomers.ts`).
 - **The match table.** After every category the projector, the desk, the
   remote and every phone show the match so far — each player's score in each
   category and the total — and after the third it is the result, with the

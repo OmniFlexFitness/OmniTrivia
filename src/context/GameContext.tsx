@@ -103,9 +103,13 @@ import {
   buildRoundLanes,
   closeLaneQuestion,
   laneAnswers,
+  openBroadcastRevealIfDue,
   recordLaneAnswer,
   retireOpenSeats,
+  retirePlayerSeats,
+  roomAnswerAvailable,
   roundIsComplete,
+  setBroadcastAnswerShown,
   setLanePaused,
   setPlayerInactive,
   stopRoundInPlace,
@@ -189,6 +193,7 @@ import {
   acceptsLatecomers,
   admit,
   admitAll,
+  creditLatecomer,
   takesNewPlayers,
   turnAway,
 } from "../services/latecomers";
@@ -495,6 +500,8 @@ interface GameContextType extends GameState {
   addTimeToAllLanes: (seconds: number) => void;
   /** Move the room's screen off the answer it is holding. */
   advanceBroadcastNow: () => void;
+  /** Put the room's answer on the big screen, or take it down. */
+  setRoomAnswerShown: (shown: boolean) => void;
   /** Cut to the round's results without waiting for the projector to catch up. */
   endRoundNow: () => void;
   toggleAutoAdvance: () => void;
@@ -681,14 +688,25 @@ const finishRound = (
   });
   if (next) bracket[roundIndex + 1] = next;
 
+  // A latecomer who has just taken their seat is credited the field's lowest
+  // score now — after this round's bonuses, so the round they sat out counts
+  // in what they are owed. A player sent back in from the Redemption Table was
+  // never on the bench and keeps what they have.
+  const seated = entered
+    .filter((player, index) => players[index].benched && players[index].entering && !player.benched)
+    .reduce(
+      (state, player) => creditLatecomer(state, player.id, prev.currentRound + 1),
+      { ...prev, bracket, players: entered },
+    );
+
   // One survivor means the bracket is decided and the game is over, even if
   // there are rounds left on the card. A bracket only exists when there were
   // two or more players to draw, so there is no degenerate case here where a
   // lone player is walked through byes for the rest of the night.
   return {
     ...prev,
-    bracket,
-    players: entered,
+    bracket: seated.bracket,
+    players: seated.players,
     championId: outcome.championId,
     categoryPoll: poll,
     phase: GamePhase.ROUND_END,
@@ -788,6 +806,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     broadcastQuestionIndex: 0,
     broadcastRevealing: false,
     broadcastRevealSecondsLeft: REVEAL_DURATION,
+    broadcastAnswerShown: false,
     autoAdvance: true,
     losersBracket: false,
     roundRobin: false,
@@ -1435,10 +1454,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         if (message.pin !== current.gamePin) return;
         if (!speaksFor(message.playerId)) return;
         seatUids.current.delete(message.playerId);
-        setState((prev) => ({
-          ...prev,
-          players: prev.players.filter((p) => p.id !== message.playerId),
-        }));
+        setState((prev) => {
+          // Their seat goes with them: a seat with nobody behind it would hold
+          // the big screen up for a full clock on every question left.
+          const next = openBroadcastRevealIfDue(
+            retirePlayerSeats(
+              {
+                ...prev,
+                players: prev.players.filter((p) => p.id !== message.playerId),
+              },
+              message.playerId,
+            ),
+          );
+          return roundIsComplete(next) ? finishRound(next) : next;
+        });
       }
     });
 
@@ -2635,6 +2664,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         broadcastQuestionIndex: 0,
         broadcastRevealing: false,
         broadcastRevealSecondsLeft: REVEAL_DURATION,
+        broadcastAnswerShown: false,
         wheelSpinning: false,
         categoryRevealed: false,
         phase: GamePhase.CATEGORY_SELECT,
@@ -2730,6 +2760,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         broadcastQuestionIndex: 0,
         broadcastRevealing: false,
         broadcastRevealSecondsLeft: REVEAL_DURATION,
+        broadcastAnswerShown: false,
       };
 
       return { ...started, lanes: buildRoundLanes(started) };
@@ -2907,6 +2938,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       return roundIsComplete(next) ? finishRound(next) : next;
     });
 
+  /** Put the room's answer up on the big screen, or take it down. */
+  const setRoomAnswerShown = (shown: boolean) =>
+    setState((prev) => setBroadcastAnswerShown(prev, shown));
+
   /**
    * End the round now, on the scores as they stand.
    *
@@ -2979,6 +3014,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         broadcastQuestionIndex: 0,
         broadcastRevealing: false,
         broadcastRevealSecondsLeft: REVEAL_DURATION,
+        broadcastAnswerShown: false,
         selectedCategory: null,
         wheelSpinning: false,
         categoryRevealed: false,
@@ -3059,6 +3095,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       broadcastQuestionIndex: 0,
       broadcastRevealing: false,
       broadcastRevealSecondsLeft: REVEAL_DURATION,
+      broadcastAnswerShown: false,
       wheelSpinning: false,
       categoryRevealed: false,
       categoryLikes: [],
@@ -3086,6 +3123,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       broadcastQuestionIndex: 0,
       broadcastRevealing: false,
       broadcastRevealSecondsLeft: REVEAL_DURATION,
+      broadcastAnswerShown: false,
       wheelSpinning: false,
       categoryRevealed: false,
       // A replay collects its own likes rather than inheriting the last
@@ -4015,6 +4053,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         advanceBroadcastNow();
         return null;
+      case "set-room-answer":
+        if (!is(GamePhase.PLAYING)) return "No round is being played.";
+        if (current.broadcastQuestionIndex + 1 !== command.questionNumber) {
+          return "The big screen has already moved on.";
+        }
+        if (command.shown === true && !roomAnswerAvailable(current)) {
+          return "The answer goes up once everyone is through the question.";
+        }
+        setRoomAnswerShown(command.shown === true);
+        return null;
       case "end-round":
         if (!is(GamePhase.PLAYING) || current.currentRound !== command.round) {
           return "That round is already over.";
@@ -4276,6 +4324,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         setAllLanesPaused,
         addTimeToAllLanes,
         advanceBroadcastNow,
+        setRoomAnswerShown,
         endRoundNow,
         toggleAutoAdvance,
         openBroadcast,
