@@ -1656,6 +1656,11 @@ const PlayingRemote: React.FC<{
   const open = seats.filter((seat) => seat.status !== LaneStatus.DONE);
   const away = open.filter((seat) => awayIds.has(seat.playerId));
   const live = open.length - away.length;
+  // What "Time's up, all" would close: every seat still on a question.
+  const closing = seats.filter((seat) => seat.status === LaneStatus.ANSWERING).length;
+  const closingAway = seats.filter(
+    (seat) => seat.status === LaneStatus.ANSWERING && awayIds.has(seat.playerId),
+  ).length;
   const soloSeats = snapshot.freeForAll === true;
   const ordered = [...snapshot.lanes].sort(
     (a, b) => Number(a.status === LaneStatus.DONE) - Number(b.status === LaneStatus.DONE),
@@ -1696,8 +1701,12 @@ const PlayingRemote: React.FC<{
               </>
             }
             confirmText={
-              live > 0
-                ? `Ends the question ${live} player${live === 1 ? " is" : "s are"} on right now — anyone who has not locked in scores nothing for it. To move the big screen on instead, use MOVE THE ROOM ON.`
+              // Every seat this closes, away players' included: the room is
+              // not waiting on them, but their question is closed all the same.
+              closing > 0
+                ? `Ends the question ${closing} player${closing === 1 ? " is" : "s are"} on right now${
+                    closingAway > 0 ? ` (${closingAway} of them away)` : ""
+                  } — anyone who has not locked in scores nothing for it. To move the big screen on instead, use MOVE THE ROOM ON.`
                 : "Nobody is still answering, so there is nothing to close."
             }
             onConfirm={() => send({ kind: "close-all" }, "Close every question")}

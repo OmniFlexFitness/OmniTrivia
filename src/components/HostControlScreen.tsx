@@ -690,12 +690,14 @@ const EndGameControl: React.FC = () => {
 const CloseAllControl: React.FC<{ onConfirm: () => void }> = ({ onConfirm }) => {
   const game = useGame();
   const [confirming, setConfirming] = React.useState(false);
+  // Every seat this closes — away players' included. The room is not
+  // waiting on them, but a question they are still on is closed all the same.
   const away = awayIds(game);
-  const answering = game.lanes
+  const open = game.lanes
     .flatMap((lane) => lane.seats)
-    .filter(
-      (seat) => seat.status === LaneStatus.ANSWERING && !away.has(seat.playerId),
-    ).length;
+    .filter((seat) => seat.status === LaneStatus.ANSWERING);
+  const answering = open.length;
+  const awayAnswering = open.filter((seat) => away.has(seat.playerId)).length;
 
   if (!confirming) {
     return (
@@ -714,8 +716,9 @@ const CloseAllControl: React.FC<{ onConfirm: () => void }> = ({ onConfirm }) => 
     <div className="w-full space-y-2 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-2.5">
       <p className="text-xs text-amber-100 leading-snug">
         Ends the question {answering} player{answering === 1 ? " is" : "s are"} on
-        right now — anyone who has not locked in scores nothing for it. To move
-        the big screen on instead, use MOVE THE ROOM ON.
+        right now{awayAnswering > 0 ? ` (${awayAnswering} of them away)` : ""} —
+        anyone who has not locked in scores nothing for it. To move the big
+        screen on instead, use MOVE THE ROOM ON.
       </p>
       <div className="flex items-center justify-end gap-2">
         <Button
