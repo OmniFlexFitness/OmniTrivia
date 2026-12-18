@@ -73,7 +73,8 @@ import SpectatorWheel from "./SpectatorWheel";
 import Button from "./Button";
 import ThemeToggle from "./ThemeToggle";
 import CodeRedBadge from "./CodeRedBadge";
-import { readThemePreference, useApplyTheme } from "../services/theme";
+import NeonNoelBadge from "./NeonNoelBadge";
+import { readThemePreference, themeInfo, useApplyTheme } from "../services/theme";
 import {
   AlertTriangle,
   ArrowRight,
@@ -2116,6 +2117,7 @@ const RemoteControlScreen: React.FC = () => {
         )}
         <span className="text-xs font-mono text-slate-500">PIN {link.pin}</span>
         <CodeRedBadge size="sm" label="" />
+        <NeonNoelBadge size="sm" label="" />
         {snapshot && snapshot.roundNumber > 0 && (
           <span className="text-xs font-mono text-slate-500">
             R{snapshot.roundNumber}/{snapshot.totalRounds}
@@ -2171,18 +2173,16 @@ const RemoteControlScreen: React.FC = () => {
         </button>
       )}
 
-      {/* Code Red, from the floor. Open all night: it is only how the
-          screens look. The host window does the switching, so the remote
-          shows the theme it reports, not the one this tap asked for. */}
+      {/* The theme, from the floor: Neon, Code Red or Neon Noel. Open all
+          night: it is only how the screens look. The host window does the
+          switching, so the remote shows the theme it reports, not the one
+          this tap asked for. */}
       {snapshot && (
         <div className="mb-4">
           <ThemeToggle
             theme={snapshot.theme ?? "neon"}
             onChange={(theme) =>
-              send(
-                { kind: "set-theme", theme },
-                theme === "code-red" ? "Code Red on" : "Code Red off",
-              )
+              send({ kind: "set-theme", theme }, `Theme: ${themeInfo(theme).label}`)
             }
           />
         </div>

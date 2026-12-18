@@ -122,6 +122,32 @@ const CODE_RED_SLICE_COLORS = [
   "#ff3d00", // ember
 ];
 
+// Neon Noel's wheel: the strand of lights the decorations hang along the
+// top, wrapped round the wheel — candy red, evergreen, gold and ice, with a
+// deep pine and a berry between them so neighbouring slices always read
+// apart. Every icon sits on something it shows up on. Painted by position,
+// like Code Red's.
+const CHRISTMAS_SLICE_COLORS = [
+  "#e8173f", // candy-cane red
+  "#12a35c", // evergreen
+  "#f2b62a", // gold
+  "#2bb8e0", // ice
+  "#0d5c45", // deep pine
+  "#c2185b", // holly berry
+  "#e7f6fb", // snow
+  "#1f7a3a", // fir
+  "#ff6b3d", // ember of the fire
+  "#7c6cf0", // frost violet
+];
+
+/** The fixed palette a theme paints its wheel in, or none for neon's own. */
+const themedPalette = (theme: Theme): string[] | null =>
+  theme === "code-red" ? CODE_RED_SLICE_COLORS : theme === "christmas" ? CHRISTMAS_SLICE_COLORS : null;
+
+/** The line between two slices: the dark of the theme's own field. */
+const sliceStroke = (theme: Theme): string =>
+  theme === "code-red" ? "#0b0204" : theme === "christmas" ? "#03100f" : "#0f172a";
+
 const resolveSliceColor = (colorClass: string, index: number): string => {
   const match = /^bg-([a-z]+)-(\d{2,3})$/.exec(colorClass || "");
   if (match) {
@@ -146,9 +172,10 @@ const clamp = (value: number, min: number, max: number) =>
  * drawing the same list paints the same wheel.
  */
 const sliceFills = (categories: Category[], theme: Theme): string[] => {
-  const palette = theme === "code-red" ? CODE_RED_SLICE_COLORS : FALLBACK_SLICE_COLORS;
+  const themed = themedPalette(theme);
+  const palette = themed ?? FALLBACK_SLICE_COLORS;
   const fills = categories.map((cat, index) =>
-    theme === "code-red" ? palette[index % palette.length] : resolveSliceColor(cat.color, index),
+    themed ? palette[index % palette.length] : resolveSliceColor(cat.color, index),
   );
   if (fills.length < 2) return fills;
 
@@ -212,7 +239,7 @@ const Slices = React.memo<{ categories: Category[]; theme: Theme }>(({ categorie
               <path
                 d={slicePath(startAngle, startAngle + sliceAngle)}
                 fill={fill}
-                stroke={theme === "code-red" ? "#0b0204" : "#0f172a"}
+                stroke={sliceStroke(theme)}
                 strokeWidth={1.5}
                 strokeLinejoin="round"
               />
@@ -270,7 +297,9 @@ const WheelFace: React.FC<WheelFaceProps> = ({
   onTouchStart,
 }) => {
   const theme = useTheme();
-  const codeRed = theme === "code-red";
+  // A themed hub until the wheel has landed: Code Red's jack-o'-lantern, or
+  // Neon Noel's tree.
+  const hubMark = theme === "code-red" ? "🎃" : theme === "christmas" ? "🎄" : null;
   return (
     <div className={`relative select-none ${className}`}>
       {/* Pointer */}
@@ -301,8 +330,7 @@ const WheelFace: React.FC<WheelFaceProps> = ({
           {landed ? (
             <span className="text-2xl">{landed.icon}</span>
           ) : (
-            // Code Red's hub is a jack-o'-lantern until the wheel has landed.
-            codeRed && <span className="text-2xl">🎃</span>
+            hubMark && <span className="text-2xl">{hubMark}</span>
           )}
         </div>
       </div>

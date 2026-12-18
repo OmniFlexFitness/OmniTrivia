@@ -8,7 +8,9 @@ export const AVATARS = [
   '🦉', '🦅', '🦆', '🦢', '🦜', '🦩', '🦚', '🦈', '🐬', '🐳', '🐋', '🐟',
   '🐠', '🐡', '🦐', '🦞', '🦀', '🦑', '🐌', '🦋', '🐛', '🐜', '🐝', '🐞',
   // Costumes, for Code Red nights (and anyone who wants one the rest of the year).
-  '🎃', '💀', '🧛', '🧟', '🧙', '🕷️', '😈', '🦴'
+  '🎃', '💀', '🧛', '🧟', '🧙', '🕷️', '😈', '🦴',
+  // And for Neon Noel nights (or any other night someone feels festive).
+  '🎅', '🤶', '⛄', '🦌', '🧝', '🎄', '🐧', '❄️'
 ];
 
 export const AVATAR_COLORS = [
@@ -22,7 +24,9 @@ export const AVATAR_ACCESSORIES = [
   '', // None
   '👓', '🕶️', '🎩', '🧢', '👑', '🎧', '🎀', '🌹', '⭐', '🌙', '🔥', '💡', '🎮', '🎸', 
   '🍕', '🍔', '🏆', '🥇', '💎', '🎈', '🪄', '📷', '📱', '💻', '💼', '☂️',
-  '🕯️', '🕸️', '🧹', '🪦'
+  '🕯️', '🕸️', '🧹', '🪦',
+  // Neon Noel's ('⭐' is already above).
+  '🎁', '🔔', '🧣', '🎄'
 ];
 
 export const CATEGORIES: Category[] = [

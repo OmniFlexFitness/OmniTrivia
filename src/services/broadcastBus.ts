@@ -91,8 +91,13 @@ const ROOM_TTL_MS = 20000;
  * 14: match play, and players marked away. An older screen would call a
  * match-play night on the running totals instead of on matches won, and an
  * older remote would have no way to bring an away player back, so it reloads.
+ *
+ * 15: Neon Noel, the Christmas theme. An older screen does not know the name,
+ * reads it as no theme at all and paints its fallback, so it would sit in
+ * plain neon while the room around it went to Christmas. It reloads onto a
+ * build that can paint it.
  */
-export const SNAPSHOT_VERSION = 14;
+export const SNAPSHOT_VERSION = 15;
 
 /** How a snapshot's version compares to what this build can render. */
 export type SnapshotFit = "ok" | "sender-is-newer" | "sender-is-older";

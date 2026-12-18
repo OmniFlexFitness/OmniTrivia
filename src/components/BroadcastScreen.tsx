@@ -29,6 +29,7 @@ import {
 import { publicAwayIds, seatsOf } from "../services/snapshot";
 import { readThemePreference, useApplyTheme } from "../services/theme";
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import AvatarDisplay from "./AvatarDisplay";
 import PrizePodium from "./PrizePodium";
 import BracketView, { MatchupCard, SideTag } from "./BracketView";
@@ -1803,6 +1804,7 @@ const BroadcastScreen: React.FC = () => {
             OMNI<span className="text-white">TRIVIA</span>
           </div>
           <CodeRedBadge label="Halloween Night" />
+          <NeonNoelBadge label="Holiday Edition" />
         </div>
 
         <div className="flex items-center gap-5 text-sm font-mono uppercase tracking-widest text-slate-500">

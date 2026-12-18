@@ -14,6 +14,7 @@ import { useGame } from "../context/GameContext";
 import { seatsOf } from "../services/snapshot";
 import { useApplyTheme } from "../services/theme";
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import { readSeat } from "../services/seat";
 import { SideTag } from "./BracketView";
 import {
@@ -1512,6 +1513,7 @@ const PlayerScreen: React.FC = () => {
             OMNI<span className="text-white">TRIVIA</span>
           </div>
           <CodeRedBadge size="sm" label="" className="my-1" />
+          <NeonNoelBadge size="sm" label="" className="my-1" />
           <div className="text-xs font-mono uppercase tracking-widest text-slate-500">
             {snapshot?.gameName || gameName} · PIN {clientPin}
             {rejoinCode && <span className="text-neon-yellow/80"> · code {rejoinCode}</span>}

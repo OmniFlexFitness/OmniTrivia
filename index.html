@@ -219,6 +219,66 @@
         --opt-5: 182, 92, 255;
         --opt-6: 120, 222, 255;
       }
+
+      /* Neon Noel: Christmas on the same HUD. The field turns to midnight
+         pine — near-black with a blue-green cast — and frost blue leads where
+         neon blue did, so the interface still glows cool and electric rather
+         than going cosy. Candy-cane red takes magenta's place, evergreen takes
+         violet's, gold takes the yellow, and the greys pick up a faint frost
+         so text stays light on dark. Green still means right and the "close"
+         amber still differs from the warning gold, so nothing the colours say
+         changes. The answers are six colours a room can still call out —
+         candy red, evergreen, gold, ice, berry and silver violet. */
+      :root[data-theme="christmas"] {
+        --neon-blue: 120 232 255;
+        --neon-pink: 255 48 88;
+        --neon-purple: 30 205 120;
+        --neon-green: 70 255 140;
+        --neon-yellow: 255 210 70;
+        --dark-bg: 4 16 20;
+        --dark-card: 12 34 40;
+
+        --slate-50: 246 251 252;
+        --slate-100: 236 246 248;
+        --slate-200: 218 234 238;
+        --slate-300: 192 215 221;
+        --slate-400: 144 172 180;
+        --slate-500: 102 130 138;
+        --slate-600: 68 94 102;
+        --slate-700: 42 66 74;
+        --slate-800: 20 42 48;
+        --slate-900: 9 26 31;
+        --slate-950: 3 12 15;
+        --cyan-300: 170 240 255;
+        --cyan-400: 115 225 250;
+        --cyan-500: 60 198 235;
+        --violet-200: 226 222 255;
+        --violet-300: 204 194 255;
+        --violet-400: 176 156 255;
+        --violet-500: 144 116 240;
+
+        --hud-cyan: 120 232 255;
+        --hud-sky: 110 225 255;
+        --hud-violet: 30 205 120;
+        --hud-magenta: 255 48 88;
+        --hud-yellow: 255 214 80;
+        --hud-green: 80 255 150;
+        --hud-amber: 255 168 48;
+        --hud-red: 255 92 112;
+        --hud-urgent: 255 214 10;
+        --hud-alarm: 255 214 10;
+        --hud-ink: 4 16 20;
+        --hud-void: 2 9 12;
+        --panel-top: 8 34 40;
+        --map-land: 14 46 52;
+
+        --opt-1: 255, 48, 88;
+        --opt-2: 50, 235, 125;
+        --opt-3: 255, 205, 60;
+        --opt-4: 120, 232, 255;
+        --opt-5: 236, 72, 200;
+        --opt-6: 190, 172, 255;
+      }
       body {
         background-color: rgb(var(--dark-bg));
         color: white;
@@ -733,6 +793,215 @@
           linear-gradient(135deg, #ff2d3d, #8a0014 50%, #ff6e00) border-box;
       }
 
+      /* ------------------------------------------------------------------
+       * Neon Noel's decorations (src/components/ChristmasDecor.tsx).
+       *
+       * The same rules as Code Red's: above the page, no clicks, kept to the
+       * edges — a strand of lights in the top strip, a tree and a snowflake
+       * drawn in light in the two lower corners, snow drifting through, frost
+       * around the edge — and faint enough that a question in the middle of
+       * the screen never has to compete with it.
+       * ------------------------------------------------------------------ */
+      .xm-decor {
+        position: fixed;
+        inset: 0;
+        z-index: 45;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      /* Frost: a cold glow creeping in from the edge of the glass, still,
+         and a darker pine shadow behind it so the edge reads as depth. */
+      .xm-vignette {
+        position: absolute;
+        inset: 0;
+        box-shadow:
+          inset 0 0 80px rgba(150, 230, 255, 0.16),
+          inset 0 0 220px rgba(0, 50, 45, 0.38);
+      }
+      /* Snow lying on the floor of the screen, lit from below. */
+      .xm-floor {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 14vh;
+        opacity: 0.5;
+        background:
+          radial-gradient(ellipse 60% 100% at 25% 100%, rgba(190, 240, 255, 0.20), transparent 70%),
+          radial-gradient(ellipse 55% 90% at 78% 100%, rgba(120, 255, 190, 0.10), transparent 70%),
+          linear-gradient(to top, rgba(170, 235, 255, 0.10), transparent);
+      }
+      /* The strand of lights along the top edge: a wire sagging between
+         hooks, and bulbs hanging off it that twinkle out of step. The whole
+         strand fits in 34px, the strip above every screen's header. */
+      .xm-lights {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 34px;
+      }
+      .xm-wire {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      @keyframes xm-twinkle {
+        0%, 100% { opacity: 1; filter: brightness(1.15); }
+        45% { opacity: 0.45; filter: brightness(0.7); }
+        55% { opacity: 0.5; filter: brightness(0.75); }
+      }
+      .xm-bulb {
+        position: absolute;
+        width: 7px;
+        height: 11px;
+        margin-left: -3.5px;
+        border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
+        background: radial-gradient(circle at 40% 35%, #fff 0 18%, var(--bulb) 45%);
+        box-shadow:
+          0 0 6px var(--bulb),
+          0 0 14px var(--bulb),
+          0 0 26px var(--bulb);
+        animation: xm-twinkle 3.2s ease-in-out infinite;
+      }
+      /* The little socket each bulb hangs from. */
+      .xm-bulb::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        left: 1.5px;
+        width: 4px;
+        height: 4px;
+        border-radius: 1px;
+        background: rgb(var(--slate-600));
+      }
+      /* Snow: a fixed handful of small, glowing flakes. Each falls on its own
+         clock, and sways on a second one inside it, so no two drift alike
+         and the whole screen never moves in step. */
+      @keyframes xm-fall {
+        from { transform: translateY(-6vh); }
+        to { transform: translateY(106vh); }
+      }
+      @keyframes xm-sway {
+        0%, 100% { transform: translateX(0); }
+        50% { transform: translateX(var(--sway, 24px)); }
+      }
+      .xm-flake {
+        position: absolute;
+        top: 0;
+        animation: xm-fall 18s linear infinite;
+      }
+      .xm-flake span {
+        display: block;
+        border-radius: 999px;
+        background: radial-gradient(circle, #fff 0 35%, rgba(200, 245, 255, 0.6) 60%, transparent 72%);
+        box-shadow: 0 0 6px rgba(170, 235, 255, 0.75);
+        animation: xm-sway 6s ease-in-out infinite;
+      }
+      /* The two lower corners: a tree drawn in light on the left, a
+         snowflake on the right, both in thin neon strokes. */
+      .xm-corner {
+        position: absolute;
+        bottom: clamp(6px, 1.5vh, 18px);
+        width: clamp(64px, 8vw, 140px);
+        height: auto;
+        opacity: 0.55;
+      }
+      .xm-tree {
+        left: clamp(6px, 1.2vw, 22px);
+        filter: drop-shadow(0 0 4px rgba(60, 255, 150, 0.8)) drop-shadow(0 0 12px rgba(60, 255, 150, 0.35));
+      }
+      @keyframes xm-star {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.55; }
+      }
+      .xm-tree-star {
+        animation: xm-star 2.6s ease-in-out infinite;
+      }
+      @keyframes xm-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .xm-snowflake {
+        right: clamp(6px, 1.2vw, 22px);
+        width: clamp(54px, 6.5vw, 112px);
+        filter: drop-shadow(0 0 4px rgba(140, 230, 255, 0.9)) drop-shadow(0 0 12px rgba(140, 230, 255, 0.35));
+        animation: xm-spin 60s linear infinite;
+      }
+      /* A bauble on a thread under each end of the strand, swinging a
+         little, as if the room had a draught. */
+      @keyframes xm-swing {
+        0%, 100% { transform: rotate(-5deg); }
+        50% { transform: rotate(5deg); }
+      }
+      .xm-bauble {
+        position: absolute;
+        top: 0;
+        width: clamp(20px, 2.2vw, 34px);
+        overflow: visible;
+        transform-origin: top center;
+        animation: xm-swing 5s ease-in-out infinite;
+      }
+      .xm-bauble-left { left: clamp(28px, 4vw, 70px); }
+      .xm-bauble-right { right: clamp(28px, 4vw, 70px); animation-delay: -2.5s; }
+      /* The badge a screen wears in Neon Noel: a candy-cane stripe behind the
+         words, edged in frost. */
+      @keyframes xm-beacon {
+        0%, 100% { background: #ff3058; box-shadow: 0 0 10px rgba(255, 48, 88, 0.95); }
+        33% { background: #32eb7d; box-shadow: 0 0 10px rgba(50, 235, 125, 0.95); }
+        66% { background: #ffcd3c; box-shadow: 0 0 10px rgba(255, 205, 60, 0.95); }
+      }
+      .xm-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5em;
+        padding: 0.3em 0.9em;
+        border-radius: 999px;
+        border: 2px solid rgb(var(--neon-blue));
+        color: #fff;
+        font-family: Orbitron, "Segoe UI", system-ui, sans-serif;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        background:
+          repeating-linear-gradient(-45deg, rgba(255, 48, 88, 0.30) 0 10px, rgba(255, 255, 255, 0.06) 10px 20px),
+          rgb(var(--hud-void));
+        box-shadow: 0 0 18px rgb(var(--neon-blue) / 0.45);
+        text-shadow: 0 0 8px rgba(140, 230, 255, 0.9);
+        white-space: nowrap;
+      }
+      .xm-beacon {
+        width: 0.6em;
+        height: 0.6em;
+        border-radius: 999px;
+        background: #ff3058;
+        animation: xm-beacon 2.4s steps(1, end) infinite;
+        flex-shrink: 0;
+      }
+      /* Neon Noel's screens: the grid floor under a cold aurora, and the
+         plain dark pages with the same frost light from above. */
+      :root[data-theme="christmas"] body {
+        background-image:
+          radial-gradient(ellipse 90% 50% at 50% -5%, rgba(120, 232, 255, 0.12), transparent 70%),
+          radial-gradient(ellipse 80% 45% at 50% 110%, rgba(30, 205, 120, 0.10), transparent 70%);
+        background-attachment: fixed;
+      }
+      :root[data-theme="christmas"] .tron-backdrop {
+        background-image:
+          radial-gradient(ellipse 80% 55% at 50% -10%, rgba(30, 205, 120, 0.18), transparent 70%),
+          radial-gradient(ellipse 70% 50% at 50% 115%, rgba(120, 232, 255, 0.16), transparent 70%),
+          linear-gradient(rgb(var(--hud-sky) / 0.055) 1px, transparent 1px),
+          linear-gradient(90deg, rgb(var(--hud-violet) / 0.06) 1px, transparent 1px);
+      }
+      /* Panels edged like a candy cane run through a light pipe: frost into
+         evergreen into red. */
+      :root[data-theme="christmas"] .cyber-panel {
+        background:
+          linear-gradient(180deg, rgb(var(--panel-top) / 0.97), rgb(var(--hud-ink) / 0.98)) padding-box,
+          linear-gradient(135deg, #78e8ff, #1ecd78 50%, #ff3058) border-box;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .logo-halo { animation: none; }
         .neon-pop { animation: none; }
@@ -741,6 +1010,9 @@
         .cr-vignette, .cr-drip, .cr-spider, .cr-fog, .cr-beacon { animation: none; }
         /* Bats are nothing but movement, so they stay home. */
         .cr-bat { display: none; }
+        .xm-bulb, .xm-tree-star, .xm-snowflake, .xm-bauble, .xm-beacon { animation: none; }
+        /* Snow is nothing but movement too, so it stays in the clouds. */
+        .xm-flake { display: none; }
       }
     </style>
   </head>

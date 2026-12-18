@@ -16,6 +16,7 @@ import HostControlScreen from './components/HostControlScreen';
 import BroadcastScreen from './components/BroadcastScreen';
 import RemoteControlScreen from './components/RemoteControlScreen';
 import HalloweenDecor from './components/HalloweenDecor';
+import ChristmasDecor from './components/ChristmasDecor';
 
 const AppContent: React.FC = () => {
   const { phase, isHost, clientPin } = useGame();
@@ -74,9 +75,11 @@ const Screens: React.FC = () => {
 const App: React.FC = () => (
   <>
     <Screens />
-    {/* Code Red's decorations, over whichever window this is. Each window
-        sets the theme from its own source; this only draws it. */}
+    {/* Code Red's and Neon Noel's decorations, over whichever window this
+        is. Each window sets the theme from its own source; these only draw
+        it, and each draws nothing outside its own theme. */}
     <HalloweenDecor />
+    <ChristmasDecor />
   </>
 );
 

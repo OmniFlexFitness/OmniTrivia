@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import ThemeToggle from "./ThemeToggle";
 import { useGame } from '../context/GameContext';
 import Button from './Button';
@@ -118,6 +119,7 @@ const HostConfigScreen: React.FC = () => {
           <Settings className="text-neon-blue" size={32} />
           <h2 className="text-3xl font-bold text-white">GAME SETUP</h2>
           <CodeRedBadge size="sm" label="" className="ml-auto" />
+          <NeonNoelBadge size="sm" label="" className="ml-auto" />
         </div>
 
         {error && (
@@ -261,8 +263,9 @@ const HostConfigScreen: React.FC = () => {
               starts seating them. */}
           <BotsToggle enabled={botsEnabled} onChange={setBotsEnabled} stage="setup" />
 
-          {/* Halloween for the whole room. Only looks, so it can wait until
-              the lobby or the middle of the game — but it is here too. */}
+          {/* The room's theme — Neon, Code Red or Neon Noel. Only looks, so
+              it can wait until the lobby or the middle of the game — but it
+              is here too. */}
           <ThemeToggle theme={theme} onChange={setTheme} />
 
           {/* One switch for the format a room likes least, applied to every

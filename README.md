@@ -856,7 +856,7 @@ in the host's browser for the next game.
 **🎃 CODE RED** dresses every screen in the room for Halloween: blood red and
 pumpkin on black, cobwebs in the corners, a spider on a thread, bats, blood
 dripping along the top edge, red fog on the floor, a Halloween wheel with a
-jack-o'-lantern hub, and a "CODE RED" badge on every screen. The host flips it
+jack-o'-lantern hub, and a "CODE RED" badge on every screen. The host picks it
 from the home screen, the setup screen, the lobby, the control screen's header,
 or the remote, at any point in the night. It changes how things look and
 nothing else: the game plays exactly the same.
@@ -864,11 +864,33 @@ nothing else: the game plays exactly the same.
 The host's window publishes the choice with the game, so the big screen, the
 remote and every player's phone switch with it within a second. A phone that
 has not joined yet still shows the everyday look until it does. It is off by
-default and is a choice for one game: every new game opens in the everyday
-look, so switch it on again for the next Halloween night. A game in progress
-keeps it through a reload or a host taking the game back.
+default and is a choice for one game: every new game opens in the season's
+look (see Neon Noel below), so pick it again for the next Halloween night. A
+game in progress keeps its theme through a reload or a host taking the game
+back.
 Anyone whose device asks for reduced motion gets the colours and the still
 decorations without the animation.
+
+#### Neon Noel: the Christmas theme
+
+**🎄 NEON NOEL** is Christmas on the same neon HUD: a midnight-pine field,
+frost blue leading where neon blue does, candy-cane red, evergreen and gold
+around it, and six answer colours a room can still call out (candy red,
+evergreen, gold, ice, berry and silver violet). A strand of string lights
+twinkles along the top edge, snow drifts through, a tree and a snowflake drawn
+in lines of light sit in the lower corners, the wheel turns red, green, gold
+and ice with a tree in its hub, and every screen wears a "NEON NOEL" badge.
+Like Code Red it is looks only, rides the game to every screen, and keeps still
+for reduced motion (the snow stops falling altogether).
+
+The theme switch is three-way now — **Neon**, **Code Red** and **Neon Noel**:
+three cards on the setup screen, in the lobby and on the remote, and one small
+button on the home screen and the control screen's header that steps to the
+next theme with each tap.
+
+A new game opens in Neon Noel from **December 1 through January 6** (on the
+host's own calendar, both days included) and in neon the rest of the year. The
+host can switch away from it, or to it, at any time.
 
 ### Hosting from more than one device
 
