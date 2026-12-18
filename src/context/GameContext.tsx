@@ -3469,7 +3469,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!stateRef.current.roundsConfig.some((rc) => rc.reviewId === reviewId)) {
       return { ok: false, reason: "That round was dropped while it was being rewritten." };
     }
-    const fresh = result.questions.length;
+    // Re-checked against the round as it now is, for the same reason as a
+    // single regeneration: a ↻ in this round may have landed, or been
+    // accepted without rendering yet, while the batch was being written. The
+    // questions this rewrite replaces are left out of the comparison — they
+    // are going — and so is anything else that is not staying.
+    const staying = roundAsAccepted(reviewId).filter((q) => !targets.includes(q));
+    const accepted = result.questions.reduce<Question[]>(
+      (kept, q) => (isNearDuplicate(q, [...staying, ...kept]) ? kept : [...kept, q]),
+      [],
+    );
+    if (accepted.length === 0) {
+      return {
+        ok: false,
+        reason: "Everything that came back is already in this round, so nothing was rewritten. Try again.",
+      };
+    }
+    const fresh = accepted.length;
     // Old questions kept when the fresh ones run out: enough to reach the
     // length asked for, never more than there were. Left at its own length,
     // a short result keeps every old question it did not replace; asked for
@@ -3477,13 +3493,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     const keepLeftovers = Math.max(0, Math.min(targets.length - fresh, needed - fresh));
     // Noted so a ↻ elsewhere in this round that lands before the next render
     // is checked against these too (see `acceptedInFlight`).
-    noteAccepted(reviewId, result.questions);
+    noteAccepted(reviewId, accepted);
     setState((prev) =>
       withRoundQuestions(
         prev,
         (rc) => rc.reviewId === reviewId,
         // The pins as they stand now, not as they stood when this started.
-        (rc) => replaceTargets(rc.questions, prev.lockedQuestionIds ?? [], targets, result.questions, keepLeftovers),
+        (rc) => replaceTargets(rc.questions, prev.lockedQuestionIds ?? [], targets, accepted, keepLeftovers),
       ),
     );
     if (fresh >= needed) return { ok: true };
