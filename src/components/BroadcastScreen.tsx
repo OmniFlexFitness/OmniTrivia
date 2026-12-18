@@ -78,6 +78,7 @@ import {
   Lock,
   Radio,
   Swords,
+  TimerOff,
   Trophy,
   Users,
   X,
@@ -179,6 +180,18 @@ const RoomProgress: React.FC<{
   // such here so the room can see the screen is not holding for them.
   const away = publicAwayIds(snapshot);
   const awayCount = snapshot.activePlayerIds.filter((id) => away.has(id)).length;
+  // Who is through the room's question at all — answered, timed out, or
+  // closed from the desk. Only an answer earns the lock: drawing one on
+  // everybody once the room is through put an answer on the screen for
+  // players who never gave one.
+  const seats = new Map(
+    snapshot.lanes.flatMap(seatsOf).map((seat) => [seat.playerId, seat]),
+  );
+  const isThrough = (id: string): boolean => {
+    const seat = seats.get(id);
+    if (!seat) return lockedIn;
+    return seat.status === LaneStatus.DONE || seat.completed >= snapshot.questionNumber;
+  };
 
   return (
     <div className="w-full cyber-panel p-5">
@@ -217,16 +230,29 @@ const RoomProgress: React.FC<{
         {snapshot.activePlayerIds.map((id) => {
           const player = players.find((p) => p.id === id);
           if (!player) return null;
-          const isAway = away.has(id) && !answered.has(id);
-          const isIn = !isAway && (answered.has(id) || lockedIn);
+          const isIn = answered.has(id);
+          const isAway = !isIn && away.has(id);
+          // Through the question with nothing locked in: the clock ran out,
+          // or the desk closed it.
+          const noAnswer = !isIn && !isAway && isThrough(id);
 
           return (
             <div
               key={id}
               className={`relative transition-all duration-300 ${
-                isIn ? "opacity-100 scale-100" : "opacity-30 grayscale scale-95"
+                isIn
+                  ? "opacity-100 scale-100"
+                  : noAnswer
+                    ? "opacity-60 grayscale scale-95"
+                    : "opacity-30 grayscale scale-95"
               }`}
-              title={isAway ? `${player.name} — away` : player.name}
+              title={
+                isAway
+                  ? `${player.name} — away`
+                  : noAnswer
+                    ? `${player.name} — no answer`
+                    : player.name
+              }
             >
               <AvatarDisplay
                 avatar={player.avatar}
@@ -237,6 +263,11 @@ const RoomProgress: React.FC<{
               {isIn && (
                 <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center bg-slate-950 border border-hud-cyan text-hud-cyan">
                   <Lock size={10} />
+                </span>
+              )}
+              {noAnswer && (
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center bg-slate-950 border border-hud-yellow text-hud-yellow">
+                  <TimerOff size={10} />
                 </span>
               )}
               {isAway && (
@@ -305,13 +336,16 @@ const LaneRace: React.FC<{
             )}
             {seatsOf(lane).map((seat) => {
               const player = playerOf(seat.playerId);
+              // Somebody who has left the game: their seat is retired, and
+              // the room has no name to put on it.
+              if (!player) return null;
               const done = seat.status === LaneStatus.DONE;
 
               return (
                 <div key={seat.playerId} className="space-y-1">
                   <div className="flex items-center gap-2 text-sm">
                     <span className="flex-1 truncate font-bold text-white">
-                      {player?.name ?? "Unknown"}
+                      {player.name}
                     </span>
                     {/* Points only once this match is over — a live score
                         is a verdict on every answer. */}
@@ -1085,6 +1119,8 @@ const QuestionStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
   snapshot,
 }) => {
   const lockedIn = snapshot.roomLockedIn;
+  // Older hosts never send it; read as "not up".
+  const roomAnswer = snapshot.roomAnswer ?? null;
   const waiting = Math.max(0, snapshot.lanesInPlay - snapshot.lanesCompleted);
   // Everyone still answering is paused, so the room's clock is too.
   const awayIds = publicAwayIds(snapshot);
@@ -1111,17 +1147,40 @@ const QuestionStage: React.FC<{ snapshot: BroadcastSnapshot }> = ({
           <QuestionImage image={snapshot.question?.image} />
         )}
 
-        <BroadcastOptions snapshot={snapshot} />
+        {/* The host has put the answer up: it takes the options' place, lit
+            with how the room picked. Otherwise the options, unmarked. */}
+        {roomAnswer ? (
+          <div className="cyber-panel px-6 py-5">
+            <div className="flex items-baseline justify-between gap-4 mb-3">
+              <span className="cyber-hud text-sm text-hud-green">The answer</span>
+              <span className="cyber-hud text-xs text-slate-400 tracking-normal">
+                {roomAnswer.correctCount}/{roomAnswer.answeredCount} got it
+                {roomAnswer.closeCount ? ` · ${roomAnswer.closeCount} close` : ""}
+              </span>
+            </div>
+            <AnswerReveal
+              question={roomAnswer.question}
+              reveal={roomAnswer.reveal}
+              tallies={roomAnswer.optionTallies}
+              responses={roomAnswer.responses}
+              size="room"
+            />
+          </div>
+        ) : (
+          <BroadcastOptions snapshot={snapshot} />
+        )}
 
         {lockedIn ? (
           <div className="text-center">
             <div className="cyber-question text-3xl text-hud-cyan neon-text">
               Everyone is locked in
             </div>
-            <div className="cyber-hud text-sm text-slate-400 mt-2">
-              Answers revealed when the round is over
-            </div>
-            {snapshot.autoAdvance && (
+            {!roomAnswer && (
+              <div className="cyber-hud text-sm text-slate-400 mt-2">
+                Answers revealed when the round is over
+              </div>
+            )}
+            {snapshot.autoAdvance && !roomAnswer && (
               <div className="cyber-hud mt-3 text-base text-hud-magenta animate-pulse">
                 Next question in {snapshot.revealSecondsLeft}…
               </div>

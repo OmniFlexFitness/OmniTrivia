@@ -26,6 +26,7 @@ import { wheelCategories } from "./wheel";
 import {
   answerBy,
   answersForQuestion,
+  awayFrom,
   awayIds,
   broadcastIndex,
   everyLaneCompleted,
@@ -33,6 +34,7 @@ import {
   laneHasCompleted,
   laneIsWaitedOn,
   laneStatus,
+  roomAnswerAvailable,
   seatCompletedCount,
 } from "./lanes";
 import { SNAPSHOT_VERSION } from "./broadcastBus";
@@ -508,14 +510,8 @@ export const seatsOf = (lane: PublicLane): PublicSeat[] => lane.seats ?? [];
  */
 export const publicAwayIds = (
   snapshot: Pick<BroadcastSnapshot, "players" | "lanes">,
-): ReadonlySet<string> => {
-  const away = new Set(
-    snapshot.players.filter((player) => player.inactive).map((player) => player.id),
-  );
-  if (away.size === 0) return away;
-  const seats = snapshot.lanes.flatMap(seatsOf);
-  return seats.some((seat) => !away.has(seat.playerId)) ? away : new Set<string>();
-};
+): ReadonlySet<string> =>
+  awayFrom(snapshot.players ?? [], (snapshot.lanes ?? []).flatMap(seatsOf));
 
 /** The likes this game has collected, ready for a phone or a projector. */
 const toPublicLikes = (state: GameState): PublicCategoryLike[] =>
@@ -604,22 +600,30 @@ export const buildSnapshot = (
   /* --- the answer key, once there is nobody left to spoil --- */
   const roundOver =
     state.phase === GamePhase.ROUND_END || state.phase === GamePhase.GAME_OVER;
+  const reviewItem = (question: Question, index: number): RoundReviewItem => {
+    const answers = answersForQuestion(state.lanes, index);
+    return {
+      question: toPublicQuestion(question),
+      reveal: buildReveal(question),
+      correctCount: answers.filter((a) => a.isCorrect).length,
+      closeCount: answers.filter((a) => !a.isCorrect && a.points > 0).length,
+      answeredCount: answers.length,
+      optionTallies: tallyOptions(question, answers),
+      ...(DRAWN_TYPES.has(question.type ?? QuestionType.MULTIPLE_CHOICE)
+        ? { responses: answers.map((a) => a.answer) }
+        : {}),
+    };
+  };
   const roundReview: RoundReviewItem[] | null =
     roundOver && state.lanes.length > 0
-      ? state.questionsQueue.map((question, index) => {
-          const answers = answersForQuestion(state.lanes, index);
-          return {
-            question: toPublicQuestion(question),
-            reveal: buildReveal(question),
-            correctCount: answers.filter((a) => a.isCorrect).length,
-            closeCount: answers.filter((a) => !a.isCorrect && a.points > 0).length,
-            answeredCount: answers.length,
-            optionTallies: tallyOptions(question, answers),
-            ...(DRAWN_TYPES.has(question.type ?? QuestionType.MULTIPLE_CHOICE)
-              ? { responses: answers.map((a) => a.answer) }
-              : {}),
-          };
-        })
+      ? state.questionsQueue.map(reviewItem)
+      : null;
+  // The one answer that can go up mid-round: the room's own question, once
+  // the host has put it up — and only while nobody the room is waiting on is
+  // still answering it, checked here again rather than trusted to the flag.
+  const roomAnswer: RoundReviewItem | null =
+    state.broadcastAnswerShown && roomQuestion && roomAnswerAvailable(state)
+      ? reviewItem(roomQuestion, roomIndex)
       : null;
 
   // Whose match is still being played, so their scores stay as they began.
@@ -701,6 +705,7 @@ export const buildSnapshot = (
     answeredPlayerIds: roomAnswers.map((a) => a.playerId),
 
     roundReview,
+    roomAnswer,
 
     players: state.players.map((player) =>
       toPublicPlayer(player, midMatch.has(player.id)),

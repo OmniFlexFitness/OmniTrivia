@@ -169,6 +169,13 @@ export interface Player {
   inactive?: boolean;
   /** Questions in a row that ran out unanswered. Reset by any answer. */
   missedInRow?: number;
+  /**
+   * Joined late, and was credited this many points on being dealt in: the
+   * lowest total anybody in the field had at that moment (the pub-trivia
+   * rule for a team that arrives late). Set once, so a latecomer is never
+   * credited twice. Absent for anybody who was there from the start.
+   */
+  lateCredit?: number;
 }
 
 /**
@@ -344,10 +351,24 @@ export interface Matchup {
   place?: number;
 }
 
+/**
+ * Match play: what a latecomer is credited for the categories of a match that
+ * were played before they were dealt into it — the lowest score anybody in
+ * the field made in each of them, added together. Kept on the round they
+ * were seated in, so every screen works the match out from the bracket it
+ * already has.
+ */
+export interface LateCredit {
+  playerId: string;
+  score: number;
+}
+
 export interface BracketRound {
   roundNumber: number;
   matchups: Matchup[];
   resolved: boolean;
+  /** Latecomers seated in this round partway through a match. */
+  lateCredits?: LateCredit[];
 }
 
 /**
@@ -538,6 +559,13 @@ export interface GameState {
   broadcastRevealing: boolean;
   /** Seconds that answer stays up before the room's screen moves on. */
   broadcastRevealSecondsLeft: number;
+  /**
+   * The host has put the answer to the room's question up on the big screen.
+   * Only ever once everybody the room is waiting on is through it, and it
+   * holds the screen there — auto-advance included — until the host moves
+   * the room on, which takes it down again.
+   */
+  broadcastAnswerShown?: boolean;
 
   // When false the room's screen holds on each answer until the host clicks
   // through. Players always advance themselves — that is the point of a seat.
@@ -957,6 +985,12 @@ export interface BroadcastSnapshot {
    * moment before: every question, its answer, and how the room did on it.
    */
   roundReview: RoundReviewItem[] | null;
+  /**
+   * The answer to the room's question, published only while the host has
+   * put it on the big screen — which they can do once the whole field the
+   * room is waiting on is through it. Null otherwise.
+   */
+  roomAnswer: RoundReviewItem | null;
 
   players: PublicPlayer[];
   bracket: BracketRound[];
@@ -1000,6 +1034,8 @@ export type RemoteCommand =
   | { kind: "lane-add-time"; laneId: string; seconds: number }
   | { kind: "lane-close"; laneId: string }
   | { kind: "advance-room" }
+  /** Put the room's answer on the big screen, or take it down. */
+  | { kind: "set-room-answer"; shown: boolean; questionNumber: number }
   | { kind: "end-round"; round: number }
   | { kind: "set-auto-advance"; enabled: boolean }
   | { kind: "set-host-answering"; enabled: boolean }

@@ -28,6 +28,7 @@ import {
   matchLength,
   matchNumberOf,
   matchPlayStandings,
+  matchCreditFor,
   matchTable,
   matchWinnerId,
   matchWins,
@@ -63,6 +64,8 @@ import {
   admit,
   admitAll,
   awaitingHost,
+  creditLatecomer,
+  lateCreditFor,
   takesNewPlayers,
   turnAway,
 } from "../../src/services/latecomers";
@@ -2183,25 +2186,51 @@ const playFreeForAll = (
       seatedIn(betweenMatches.state, 3),
   );
   const lastMatch = admit(at(GamePhase.CATEGORY_SELECT, 5), "late");
+  const owed = lastMatch.state.bracket[4]?.lateCredits?.find((c) => c.playerId === "late");
   check(
-    "in the last match there is no next one to wait for — the host is told so, and nothing changes",
-    lastMatch.reason !== null &&
-      lastMatch.reason.includes("last match") &&
-      lateIn(lastMatch.state).entering !== true,
+    "the last match has no next one to wait for, so it seats them partway through",
+    lastMatch.reason === null &&
+      lateIn(lastMatch.state).benched === false &&
+      seatedIn(lastMatch.state, 4),
     lastMatch.reason ?? "",
   );
-  // The last match's final category: the round "after" it would open a match
-  // that is never played, so there is still nothing to deal them into.
+  check(
+    "credited the lowest score anybody made in each category of it they missed",
+    owed?.score === matchCreditFor(lastMatch.state.bracket, 5) &&
+      owed.score === Math.min(...lastMatch.state.bracket[3].matchups.map((m) => (m.scoreA ?? 0) + (m.winBonus ?? 0))) &&
+      owed.score > 0,
+    `credited ${owed?.score}`,
+  );
+  // Play round five out: the latecomer edges the bottom of the room on the
+  // category they did play, and the credit is what carries them past them.
+  const fifth = settled(5, [...four.map((p, seat) => [p.id, (seat + 1) * 100] as [string, number]), ["late", 150]]);
+  const withFifth = [...lastMatch.state.bracket.slice(0, 4), { ...fifth, lateCredits: lastMatch.state.bracket[4].lateCredits }];
+  const lastTable = matchTable(withFifth, 2);
+  const row = (id: string) => lastTable.find((r) => r.playerId === id)!;
+  check(
+    "the match table counts the credit, so a latecomer can still win the last match",
+    row("late").score === (owed?.score ?? 0) + (fifth.matchups.find((m) => m.playerAId === "late")?.scoreA ?? 0) +
+      (fifth.matchups.find((m) => m.playerAId === "late")?.winBonus ?? 0) &&
+      row("late").categories[0] === null &&
+      row("late").score > row(four[0].id).score,
+    lastTable.map((r) => `${r.playerId}:${r.score}`).join(" "),
+  );
+  check(
+    "dealt in during the last match's categories, they are in from the next one",
+    admit(at(GamePhase.PLAYING, 4), "late").reason === null &&
+      lateIn(admit(at(GamePhase.PLAYING, 4), "late").state).entering === true &&
+      admit(at(GamePhase.PLAYING, 5), "late").reason === null,
+  );
+  // The game's final category: the round "after" it is never played, so
+  // there is nothing to deal them into.
   const lastCategory = admit(at(GamePhase.PLAYING, 6), "late");
   const lastOfThree = admit(at(GamePhase.PLAYING, 3, 3), "late");
   check(
-    "nor during the last match's final category — the answer is no, not a seat in a draw nobody makes",
+    "only during the game's final category is the answer no — not a seat in a draw nobody makes",
     lastCategory.reason !== null &&
       lateIn(lastCategory.state).entering !== true &&
       lastOfThree.reason !== null &&
-      lateIn(lastOfThree.state).entering !== true &&
-      admit(at(GamePhase.PLAYING, 4), "late").reason !== null &&
-      admit(at(GamePhase.PLAYING, 5), "late").reason !== null,
+      lateIn(lastOfThree.state).entering !== true,
     lastCategory.reason ?? "accepted",
   );
   const closingCategory = admit(at(GamePhase.PLAYING, 3), "late");
@@ -2213,6 +2242,46 @@ const playFreeForAll = (
   check(
     "with match play off, the same wheel seats them at once, as a free-for-all always did",
     plain.reason === null && lateIn(plain.state).benched === false && seatedIn(plain.state, 1),
+  );
+
+  /* --- late credit: last place, not nothing --- */
+
+  const creditRoom: Player[] = [
+    { ...four[0], score: 900, redemptionScore: 800 },
+    { ...four[1], score: 400, redemptionScore: 350 },
+    { ...four[2], score: 650, redemptionScore: 600 },
+    // Away all night: a phone on a table does not get to set the floor.
+    { ...four[3], score: 0, redemptionScore: 0, inactive: true },
+    late,
+  ];
+  const creditState = { ...at(GamePhase.CATEGORY_SELECT, 2), matchPlay: false, players: creditRoom } as GameState;
+  check(
+    "a latecomer is owed the lowest total and redemption score among the players still in it",
+    lateCreditFor(creditState, "late").score === 400 &&
+      lateCreditFor(creditState, "late").redemption === 350,
+    JSON.stringify(lateCreditFor(creditState, "late")),
+  );
+  const dealt = admit(creditState, "late");
+  check(
+    "dealing them in credits it, level with last place and ahead of nobody",
+    dealt.reason === null &&
+      lateIn(dealt.state).score === 400 &&
+      lateIn(dealt.state).redemptionScore === 350 &&
+      lateIn(dealt.state).lateCredit === 400,
+    `${lateIn(dealt.state).score}/${lateIn(dealt.state).redemptionScore}`,
+  );
+  check(
+    "and only ever once",
+    creditLatecomer(dealt.state, "late", 2) === dealt.state,
+  );
+  const sentBack = admit(
+    { ...creditState, players: creditRoom.map((p) => (p.id === four[1].id ? { ...p, eliminated: true } : p)) } as GameState,
+    four[1].id,
+  );
+  check(
+    "a player sent back in from the Redemption Table is not a latecomer and keeps their own score",
+    sentBack.state.players.find((p) => p.id === four[1].id)?.lateCredit === undefined &&
+      sentBack.state.players.find((p) => p.id === four[1].id)?.score === 400,
   );
 }
 

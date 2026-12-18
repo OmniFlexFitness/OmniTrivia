@@ -96,8 +96,13 @@ const ROOM_TTL_MS = 20000;
  * reads it as no theme at all and paints its fallback, so it would sit in
  * plain neon while the room around it went to Christmas. It reloads onto a
  * build that can paint it.
+ *
+ * 16: the room's answer on the big screen, and late credit in match play. An
+ * older projector would never draw an answer the host put up, and an older
+ * screen would leave a latecomer's credit out of a match table, so it
+ * crowned a different match winner from the host's.
  */
-export const SNAPSHOT_VERSION = 15;
+export const SNAPSHOT_VERSION = 16;
 
 /** How a snapshot's version compares to what this build can render. */
 export type SnapshotFit = "ok" | "sender-is-newer" | "sender-is-older";

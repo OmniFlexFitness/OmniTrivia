@@ -183,13 +183,33 @@ const NOBODY: ReadonlySet<string> = new Set();
  * looked up at once — there is nobody to move on for, so it waits as it
  * always did.
  */
-export const awayIds = (state: GameState): ReadonlySet<string> => {
-  const away = new Set(
-    state.players.filter((player) => player.inactive).map((player) => player.id),
+export const awayIds = (state: GameState): ReadonlySet<string> =>
+  awayFrom(state.players, state.lanes.flatMap((lane) => lane.seats));
+
+/**
+ * The rule itself, for any list of players and seats: shared with the
+ * snapshot's copy (`publicAwayIds`) so every screen counts the room alike.
+ *
+ * Somebody who has left the game altogether is always skipped: their seat
+ * can outlive them (a seat is dealt for the whole round), and a seat with no
+ * player behind it would otherwise hold the room up on every question — it
+ * can never be marked away, because there is no player left to mark.
+ */
+export const awayFrom = (
+  players: ReadonlyArray<{ id: string; inactive?: boolean }>,
+  seats: ReadonlyArray<{ playerId: string }>,
+): ReadonlySet<string> => {
+  const present = new Set(players.map((player) => player.id));
+  const gone = new Set(
+    seats.map((seat) => seat.playerId).filter((id) => !present.has(id)),
   );
-  if (away.size === 0) return NOBODY;
-  const seats = state.lanes.flatMap((lane) => lane.seats);
-  return seats.some((seat) => !away.has(seat.playerId)) ? away : NOBODY;
+  const inactive = players.filter((player) => player.inactive).map((player) => player.id);
+  if (gone.size === 0 && inactive.length === 0) return NOBODY;
+
+  const away = new Set([...gone, ...inactive]);
+  // Everybody still here is away: nobody to move on for, so the room waits
+  // on them as it always did. Never on the departed.
+  return seats.some((seat) => !away.has(seat.playerId)) ? away : gone;
 };
 
 /**
@@ -577,6 +597,22 @@ export const advancePlayerNow = (
   return lane ? advanceSeat(markPresent(state, playerId), lane.id, playerId) : state;
 };
 
+/**
+ * A player has left the game mid-round: retire their seat at every table, so
+ * neither the room's screen nor the end of the round waits on it. Nothing is
+ * scored for the question they were on, the same as an early finish.
+ */
+export const retirePlayerSeats = (state: GameState, playerId: string): GameState =>
+  state.lanes.reduce(
+    (next, lane) =>
+      lane.seats.some(
+        (seat) => seat.playerId === playerId && seat.status !== LaneStatus.DONE,
+      )
+        ? retireSeat(next, lane.id, playerId)
+        : next,
+    state,
+  );
+
 /** Take a seat out of the round — its player is no longer answering. */
 const retireSeat = (
   state: GameState,
@@ -793,6 +829,7 @@ export const stopRoundInPlace = (state: GameState): GameState => {
     ...retireOpenSeats(state),
     broadcastRevealing: false,
     broadcastRevealSecondsLeft: 0,
+    broadcastAnswerShown: false,
   };
 };
 
@@ -890,15 +927,47 @@ export const advanceBroadcast = (state: GameState): GameState => {
     broadcastQuestionIndex: nextIndex,
     broadcastRevealing: false,
     broadcastRevealSecondsLeft: REVEAL_DURATION,
+    broadcastAnswerShown: false,
   };
+};
+
+/**
+ * Can the room's answer go up on the big screen right now? Only once every
+ * player the room is waiting on is through the question it is showing —
+ * the same moment it says "everyone is locked in" — so the answer never
+ * reaches a player still working on it. Somebody away may still be on it;
+ * the room has stopped waiting for them, and an answer brings them back.
+ */
+export const roomAnswerAvailable = (state: GameState): boolean =>
+  state.phase === GamePhase.PLAYING &&
+  state.broadcastRevealing &&
+  state.questionsQueue.length > 0 &&
+  everyLaneCompleted(state.lanes, broadcastIndex(state), awayIds(state));
+
+/**
+ * Put the answer to the room's question on the big screen, or take it down.
+ * The host's call, from the desk or the remote. While it is up the screen
+ * holds there, whatever auto-advance says: an answer the room has three
+ * seconds to read is not worth putting up.
+ */
+export const setBroadcastAnswerShown = (
+  state: GameState,
+  shown: boolean,
+): GameState => {
+  if (!shown) {
+    return state.broadcastAnswerShown ? { ...state, broadcastAnswerShown: false } : state;
+  }
+  if (!roomAnswerAvailable(state) || state.broadcastAnswerShown) return state;
+  return { ...state, broadcastAnswerShown: true };
 };
 
 const tickBroadcast = (state: GameState): GameState => {
   if (state.questionsQueue.length === 0) return state;
   if (!state.broadcastRevealing) return openBroadcastRevealIfDue(state);
 
-  // Auto-advance off means the room's screen holds until the host clicks on.
-  if (!state.autoAdvance) return state;
+  // Auto-advance off means the room's screen holds until the host clicks on,
+  // and so does an answer the host has put up for the room to read.
+  if (!state.autoAdvance || state.broadcastAnswerShown) return state;
 
   const revealSecondsLeft = state.broadcastRevealSecondsLeft - 1;
   return revealSecondsLeft > 0

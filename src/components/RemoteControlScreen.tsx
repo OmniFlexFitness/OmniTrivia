@@ -98,6 +98,7 @@ import {
   ShieldAlert,
   Shuffle,
   SkipForward,
+  TimerOff,
   Swords,
   Tablet,
   Trophy,
@@ -1684,9 +1685,23 @@ const PlayingRemote: React.FC<{
           <Big variant="secondary" onClick={() => send({ kind: "add-time-all", seconds: 10 }, "+10s to everyone")}>
             +10s all
           </Big>
-          <Big variant="secondary" onClick={() => send({ kind: "close-all" }, "Close every question")}>
-            <SkipForward size={16} /> Close all
-          </Big>
+          {/* Asks first, and never wears a skip icon: it sits just above
+              MOVE THE ROOM ON, and a tap meant to move the big screen on
+              ended every player's question with nothing locked in. */}
+          <ConfirmBig
+            variant="secondary"
+            label={
+              <>
+                <TimerOff size={16} /> Time's up, all
+              </>
+            }
+            confirmText={
+              live > 0
+                ? `Ends the question ${live} player${live === 1 ? " is" : "s are"} on right now — anyone who has not locked in scores nothing for it. To move the big screen on instead, use MOVE THE ROOM ON.`
+                : "Nobody is still answering, so there is nothing to close."
+            }
+            onConfirm={() => send({ kind: "close-all" }, "Close every question")}
+          />
           <ConfirmBig
             label={
               <>
@@ -1723,10 +1738,29 @@ const PlayingRemote: React.FC<{
               {soloSeats ? "players" : "matchups"} through it
               {away.length > 0 ? ` · ${away.length} away, not waited on` : ""}
             </div>
-            {snapshot.roomLockedIn && snapshot.autoAdvance && snapshot.revealSecondsLeft > 0 && (
+            {snapshot.roomLockedIn && snapshot.autoAdvance && snapshot.revealSecondsLeft > 0 && !snapshot.roomAnswer && (
               <div className="text-[11px] font-mono uppercase tracking-widest text-neon-green">
                 moves on in {snapshot.revealSecondsLeft}s
               </div>
+            )}
+            {snapshot.roomLockedIn && (
+              <Big
+                variant="secondary"
+                fullWidth
+                onClick={() =>
+                  send(
+                    {
+                      kind: "set-room-answer",
+                      shown: !snapshot.roomAnswer,
+                      questionNumber: snapshot.questionNumber,
+                    },
+                    snapshot.roomAnswer ? "Hide the answer" : "Show the answer on the big screen",
+                  )
+                }
+              >
+                {snapshot.roomAnswer ? <EyeOff size={16} /> : <Eye size={16} />}
+                {snapshot.roomAnswer ? "HIDE THE ANSWER" : "SHOW ANSWER ON BIG SCREEN"}
+              </Big>
             )}
             {snapshot.roomLockedIn && (
               <Big variant="neon" fullWidth onClick={() => send({ kind: "advance-room" }, "Move the room on")}>

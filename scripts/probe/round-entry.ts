@@ -26,7 +26,9 @@ import {
 } from "../../src/constants";
 import {
   FINAL_QUESTION_MULTIPLIER,
+  advanceBroadcast,
   advancePlayerNow,
+  awayFrom,
   awayIds,
   buildRoundLanes,
   closeLaneQuestion,
@@ -34,8 +36,10 @@ import {
   questionMultiplier,
   recordLaneAnswer,
   retireOpenSeats,
+  retirePlayerSeats,
   roundIsComplete,
   seatForPlayer,
+  setBroadcastAnswerShown,
   setPlayerInactive,
   stopRoundInPlace,
   tickRound,
@@ -1116,6 +1120,76 @@ check(
     "a player who is not in the game, or already as asked, changes nothing",
     setPlayerInactive(manual, "nobody", true) === manual &&
       setPlayerInactive(manual, "p2", true) === manual,
+  );
+
+  /* --- somebody who leaves the game mid-round --- */
+
+  // Their seat outlives them: a player who left is in nobody's list to mark
+  // away, so the rule has to skip the seat itself.
+  let leaving = baseState();
+  for (const id of ["p1", "p3", "p4"]) leaving = recordLaneAnswer(leaving, id, 0);
+  const left: GameState = {
+    ...leaving,
+    players: leaving.players.filter((p) => p.id !== "p2"),
+  };
+  check(
+    "a seat whose player has left the game is never waited on",
+    awayIds(left).has("p2") &&
+      tickRound(left).broadcastRevealing &&
+      buildSnapshot(tickRound(left), "p1").roomLockedIn &&
+      publicAwayIds(buildSnapshot(left, "p1")).has("p2"),
+  );
+  const leftRetired = retirePlayerSeats(left, "p2");
+  check(
+    "and leaving retires their seat, so the round does not wait for its clock to run out",
+    seat(leftRetired, "p2")?.status === LaneStatus.DONE && leftRetired.broadcastRevealing,
+  );
+  check(
+    "while a room of only away players still waits, nobody who left is ever waited on",
+    [...awayFrom([{ id: "a", inactive: true }], [{ playerId: "a" }, { playerId: "gone" }])].join() ===
+      "gone",
+  );
+
+  /* --- the room's answer on the big screen --- */
+
+  const stillAnswering = (() => {
+    let state = baseState();
+    for (const id of ["p1", "p3"]) state = recordLaneAnswer(state, id, 0);
+    return state;
+  })();
+  check(
+    "the answer cannot go up while anybody the room waits on is still answering",
+    setBroadcastAnswerShown(stillAnswering, true) === stillAnswering &&
+      buildSnapshot(stillAnswering, "p1").roomAnswer === null,
+  );
+  const shown = setBroadcastAnswerShown(manual, true);
+  const shownSnap = buildSnapshot(shown, "p1");
+  check(
+    "once the field is through, the host can put it up, and the room gets the key for that question only",
+    shown.broadcastAnswerShown === true &&
+      shownSnap.roomAnswer !== null &&
+      shownSnap.roomAnswer.question.id === shownSnap.question?.id &&
+      shownSnap.roomAnswer.answeredCount === 3 &&
+      shownSnap.roundReview === null,
+  );
+  let held = { ...shown, autoAdvance: true };
+  let unheld = { ...manual, autoAdvance: true };
+  for (let i = 0; i < REVEAL_DURATION + 3; i++) {
+    held = tickRound(held);
+    unheld = tickRound(unheld);
+  }
+  check(
+    "while it is up, auto-advance holds the big screen on it",
+    held.broadcastQuestionIndex === shown.broadcastQuestionIndex &&
+      unheld.broadcastQuestionIndex === manual.broadcastQuestionIndex + 1,
+    `held on Q${held.broadcastQuestionIndex + 1}, unheld on Q${unheld.broadcastQuestionIndex + 1}`,
+  );
+  const movedOn = advanceBroadcast(shown);
+  check(
+    "moving the room on takes it down, and so does hiding it",
+    movedOn.broadcastAnswerShown === false &&
+      buildSnapshot(movedOn, "p1").roomAnswer === null &&
+      setBroadcastAnswerShown(shown, false).broadcastAnswerShown === false,
   );
 
   /* --- a free-for-all: every player a seat of their own --- */
