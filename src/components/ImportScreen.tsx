@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import CodeRedBadge from './CodeRedBadge';
+import NeonNoelBadge from './NeonNoelBadge';
 import { useGame } from '../context/GameContext';
 import { fetchFromGoogleSheet } from '../services/importService';
 import { DEFAULT_QUESTION_BANK, QUESTION_TEMPLATE } from '../constants';
@@ -94,6 +95,7 @@ const ImportScreen: React.FC = () => {
         <div className="text-center mb-6">
           <h2 className="text-3xl font-bold text-white">IMPORT TRIVIA</h2>
           <CodeRedBadge size="sm" label="Pick your poison" className="mt-2" />
+          <NeonNoelBadge size="sm" label="Pick your presents" className="mt-2" />
           <p className="text-slate-400 mt-2">
             Take the ready-made bank, upload a CSV or TSV file, or link a public Google Sheet.
           </p>

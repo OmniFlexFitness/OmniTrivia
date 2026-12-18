@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import CodeRedBadge from './CodeRedBadge';
+import NeonNoelBadge from './NeonNoelBadge';
 import { useGame } from '../context/GameContext';
 import { AVATARS, AVATAR_COLORS, AVATAR_ACCESSORIES } from '../constants';
 import Button from './Button';
@@ -90,6 +91,7 @@ const JoinScreen: React.FC = () => {
             {isHost ? 'HOST PROFILE' : 'PLAYER ENTRY'}
           </h1>
           <CodeRedBadge size="sm" label={isHost ? 'Your costume' : 'Enter if you dare'} className="mb-2" />
+          <NeonNoelBadge size="sm" label={isHost ? 'Your festive look' : 'Come in from the cold'} className="mb-2" />
           {!isHost && (
             <p className="text-xs text-slate-400 text-center mb-3 max-w-xs">
               New here or coming back to a seat you already had — same form

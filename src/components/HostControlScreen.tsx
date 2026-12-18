@@ -1,5 +1,7 @@
 import React from "react";
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
+import ThemeToggle from "./ThemeToggle";
 import { useGame } from "../context/GameContext";
 import {
   GamePhase,
@@ -1591,6 +1593,7 @@ const HostControlScreen: React.FC = () => {
             host control
           </span>
           <CodeRedBadge size="sm" label="" />
+          <NeonNoelBadge size="sm" label="" />
           {gameName && (
             <span className="text-sm font-bold text-slate-300 truncate max-w-[16rem]">
               {gameName}
@@ -1653,21 +1656,18 @@ const HostControlScreen: React.FC = () => {
               : "cast & remote"}
           </button>
 
-          {/* Code Red, mid-game: it only changes how the screens look, so
-              it is one tap at any point in the night. */}
-          <button
-            onClick={() => setTheme(theme === "code-red" ? "neon" : "code-red")}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-mono uppercase tracking-widest transition-colors ${
-              theme === "code-red"
-                ? "border-neon-blue text-neon-blue bg-neon-blue/10"
-                : "border-slate-600 text-slate-400 hover:text-white"
+          {/* The theme, mid-game: it only changes how the screens look, so
+              it is one tap at any point in the night. Each tap steps to the
+              next of the three — Neon, Code Red, Neon Noel — and the button
+              wears the one that is on. */}
+          <ThemeToggle
+            theme={theme}
+            onChange={setTheme}
+            compact
+            className={`px-3 py-2 rounded-lg border ${
+              theme === "neon" ? "border-slate-600" : "border-neon-blue bg-neon-blue/10"
             }`}
-            role="switch"
-            aria-checked={theme === "code-red"}
-            title="Dress every screen for Halloween — the big screen, the remote and every phone"
-          >
-            <span aria-hidden="true">🎃</span> code red {theme === "code-red" ? "on" : "off"}
-          </button>
+          />
 
           <button
             onClick={toggleAutoAdvance}

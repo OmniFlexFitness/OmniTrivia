@@ -1,5 +1,6 @@
 import React from 'react';
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import { useGame } from '../context/GameContext';
 import { GamePhase, LaneStatus } from '../types';
 import { answerBy, laneForPlayer, seatFor } from '../services/lanes';
@@ -172,6 +173,7 @@ const GameScreen: React.FC = () => {
           OMNI<span className="text-white">TRIVIA</span>
         </div>
         <CodeRedBadge size="sm" label="" />
+        <NeonNoelBadge size="sm" label="" />
         <div className="text-sm font-mono text-slate-500">
           PHASE: {phase}
         </div>

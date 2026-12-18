@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ThemeToggle from "./ThemeToggle";
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import { useGame } from '../context/GameContext';
 import { AVATARS, WIN_MULTIPLIER } from '../constants';
 import Button from './Button';
@@ -84,6 +85,7 @@ const LobbyScreen: React.FC = () => {
           <h2 className="text-2xl font-bold text-neon-blue">LOBBY <span className="text-white animate-pulse">///</span> WAITING</h2>
           <div className="text-3xl font-black text-white mt-1">{gameName}</div>
           <CodeRedBadge label="Summoning the living" className="mt-2" />
+          <NeonNoelBadge label="Gathering the elves" className="mt-2" />
           {gamePin && (
             <div className="mt-4">
               <JoinCode pin={gamePin} />

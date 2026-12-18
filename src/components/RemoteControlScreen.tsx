@@ -73,7 +73,8 @@ import SpectatorWheel from "./SpectatorWheel";
 import Button from "./Button";
 import ThemeToggle from "./ThemeToggle";
 import CodeRedBadge from "./CodeRedBadge";
-import { readThemePreference, useApplyTheme } from "../services/theme";
+import NeonNoelBadge from "./NeonNoelBadge";
+import { themeInfo, useApplyTheme } from "../services/theme";
 import {
   AlertTriangle,
   ArrowRight,
@@ -2034,8 +2035,11 @@ const RemoteControlScreen: React.FC = () => {
   );
 
   // The host's theme, as the host window last published it. Before it has,
-  // this device's own — a host signing in on their own tablet.
-  useApplyTheme(snapshot?.theme, readThemePreference());
+  // neon, like every other window that has heard nothing yet. Not this
+  // device's `readThemePreference()`: that is the seasonal theme a new game
+  // opens in, not the room's, and in December it would paint Neon Noel here
+  // until the first snapshot corrected it. See DEFAULT_THEME.
+  useApplyTheme(snapshot?.theme);
 
   if (
     !link.pin ||
@@ -2116,6 +2120,7 @@ const RemoteControlScreen: React.FC = () => {
         )}
         <span className="text-xs font-mono text-slate-500">PIN {link.pin}</span>
         <CodeRedBadge size="sm" label="" />
+        <NeonNoelBadge size="sm" label="" />
         {snapshot && snapshot.roundNumber > 0 && (
           <span className="text-xs font-mono text-slate-500">
             R{snapshot.roundNumber}/{snapshot.totalRounds}
@@ -2171,18 +2176,16 @@ const RemoteControlScreen: React.FC = () => {
         </button>
       )}
 
-      {/* Code Red, from the floor. Open all night: it is only how the
-          screens look. The host window does the switching, so the remote
-          shows the theme it reports, not the one this tap asked for. */}
+      {/* The theme, from the floor: Neon, Code Red or Neon Noel. Open all
+          night: it is only how the screens look. The host window does the
+          switching, so the remote shows the theme it reports, not the one
+          this tap asked for. */}
       {snapshot && (
         <div className="mb-4">
           <ThemeToggle
             theme={snapshot.theme ?? "neon"}
             onChange={(theme) =>
-              send(
-                { kind: "set-theme", theme },
-                theme === "code-red" ? "Code Red on" : "Code Red off",
-              )
+              send({ kind: "set-theme", theme }, `Theme: ${themeInfo(theme).label}`)
             }
           />
         </div>

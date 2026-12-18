@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import ThemeToggle from "./ThemeToggle";
 import { useGame } from '../context/GameContext';
 import Button from './Button';
@@ -16,6 +17,7 @@ import BotsToggle from './BotsToggle';
 import TypedAnswersToggle from './TypedAnswersToggle';
 import DifficultyPicker from './DifficultyPicker';
 import QuestionFormatsPicker from './QuestionFormatsPicker';
+import SavedDraftsPanel from './SavedDraftsPanel';
 import { readFormatPreference, saveFormatPreference } from '../services/formatPreference';
 import { QuestionType } from '../types';
 
@@ -118,6 +120,7 @@ const HostConfigScreen: React.FC = () => {
           <Settings className="text-neon-blue" size={32} />
           <h2 className="text-3xl font-bold text-white">GAME SETUP</h2>
           <CodeRedBadge size="sm" label="" className="ml-auto" />
+          <NeonNoelBadge size="sm" label="" className="ml-auto" />
         </div>
 
         {error && (
@@ -128,6 +131,17 @@ const HostConfigScreen: React.FC = () => {
         )}
 
         <div className="space-y-8">
+          {/* A set already shaped on the review screen, kept on this device.
+              First, because a host with one usually came back for it. Renders
+              nothing when there are no drafts. */}
+          <SavedDraftsPanel
+            blockedReason={
+              passwordTooShort
+                ? `The host password needs at least ${MIN_HOST_PASSWORD_LENGTH} characters before a draft can be opened.`
+                : null
+            }
+          />
+
           <div>
             <label className="block text-slate-400 mb-2 text-sm uppercase tracking-wider">Game Name</label>
             <input
@@ -261,8 +275,9 @@ const HostConfigScreen: React.FC = () => {
               starts seating them. */}
           <BotsToggle enabled={botsEnabled} onChange={setBotsEnabled} stage="setup" />
 
-          {/* Halloween for the whole room. Only looks, so it can wait until
-              the lobby or the middle of the game — but it is here too. */}
+          {/* The room's theme — Neon, Code Red or Neon Noel. Only looks, so
+              it can wait until the lobby or the middle of the game — but it
+              is here too. */}
           <ThemeToggle theme={theme} onChange={setTheme} />
 
           {/* One switch for the format a room likes least, applied to every

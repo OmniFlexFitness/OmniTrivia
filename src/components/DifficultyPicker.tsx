@@ -7,8 +7,10 @@ import {
 } from "../services/difficulty";
 
 /**
- * How hard GENERATE & REVIEW pitches its questions: three levels named for a
- * reader everybody can picture, high school in the middle and the default.
+ * How hard GENERATE & REVIEW pitches its questions: four levels named for a
+ * reader everybody can picture, high school second and the default. Two
+ * columns on a narrow phone and four from `sm` up: "High school" is the
+ * longest label, and four of it do not fit across a 320px screen.
  * It only shapes what Claude writes — an import or the bank plays whatever
  * its rows hold.
  */
@@ -20,7 +22,7 @@ const DifficultyPicker: React.FC<{
     <label className="flex items-center gap-2 text-slate-400 text-sm uppercase tracking-wider mb-2">
       <GraduationCap size={16} className="text-neon-blue" /> Question difficulty
     </label>
-    <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Question difficulty">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup" aria-label="Question difficulty">
       {DIFFICULTY_LEVELS.map((candidate) => {
         const on = candidate === level;
         return (

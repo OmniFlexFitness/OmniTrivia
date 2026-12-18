@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import { useGame } from '../context/GameContext';
 import Button from './Button';
 import Instructions from './Instructions';
@@ -59,6 +60,7 @@ const HostResumeScreen: React.FC = () => {
           </h2>
           <div className="text-center mt-2">
             <CodeRedBadge size="sm" label="Back from the dead" />
+            <NeonNoelBadge size="sm" label="Home for the holidays" />
           </div>
           <p className="text-slate-400 text-sm text-center mt-2">
             The room, the scores and the bracket are still where you left them.

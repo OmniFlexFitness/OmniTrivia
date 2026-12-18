@@ -597,6 +597,7 @@ npm run preview
 | `npm run check-round-pacing` | Play a round headlessly and assert nobody waits for anybody |
 | `npm run check-game-setup` | Assert shuffling, import trimming and the wheel's geometry all hold |
 | `npm run check-question-types` | Assert every question format imports, grades, hides its answer and round-trips |
+| `npm run check-review-tools` | Assert the review screen's duplicate check, generation request, pinning, reordering, drafts and CSV download |
 | `npm run check-returns` | Take a lost game back headlessly, and check the wrong code cannot |
 | `npm run check-hosting` | Play simulated loser's-bracket nights, and check only the host password gets the remote |
 | `npm run check-live` | Check the *deployed* site: sign-in, published rules, and the proxy's key |
@@ -780,9 +781,12 @@ prompt names that reader, gives the model a test to apply to every question
 and examples on both sides of the line (`src/services/difficulty.ts`). The
 **QUESTION DIFFICULTY** picker on the setup screen moves it: *Everyday* is
 what a 12-year-old knows and the game is decided on speed; *Pub quiz* brings
-back a few stretch questions. `npm run generate-questions -- --difficulty
-everyday` does the same for the script. Only generated questions follow it;
-an import or the bank plays whatever its rows hold.
+back a few stretch questions; *Expert* rewards people who really know the
+subject, still with one clear answer the room recognises. `npm run
+generate-questions -- --difficulty everyday` does the same for the script.
+Only generated questions follow it; an import or the bank plays whatever its
+rows hold. On the review screen any one question can be rewritten at another
+level (see [The review screen](#the-review-screen-editing-the-set)).
 
 If your key is **identity-linked**, requests are rejected with
 `anthropic-workspace-id is required` until they name a workspace. Add it too:
@@ -856,7 +860,7 @@ in the host's browser for the next game.
 **🎃 CODE RED** dresses every screen in the room for Halloween: blood red and
 pumpkin on black, cobwebs in the corners, a spider on a thread, bats, blood
 dripping along the top edge, red fog on the floor, a Halloween wheel with a
-jack-o'-lantern hub, and a "CODE RED" badge on every screen. The host flips it
+jack-o'-lantern hub, and a "CODE RED" badge on every screen. The host picks it
 from the home screen, the setup screen, the lobby, the control screen's header,
 or the remote, at any point in the night. It changes how things look and
 nothing else: the game plays exactly the same.
@@ -864,11 +868,33 @@ nothing else: the game plays exactly the same.
 The host's window publishes the choice with the game, so the big screen, the
 remote and every player's phone switch with it within a second. A phone that
 has not joined yet still shows the everyday look until it does. It is off by
-default and is a choice for one game: every new game opens in the everyday
-look, so switch it on again for the next Halloween night. A game in progress
-keeps it through a reload or a host taking the game back.
+default and is a choice for one game: every new game opens in the season's
+look (see Neon Noel below), so pick it again for the next Halloween night. A
+game in progress keeps its theme through a reload or a host taking the game
+back.
 Anyone whose device asks for reduced motion gets the colours and the still
 decorations without the animation.
+
+#### Neon Noel: the Christmas theme
+
+**🎄 NEON NOEL** is Christmas on the same neon HUD: a midnight-pine field,
+frost blue leading where neon blue does, candy-cane red, evergreen and gold
+around it, and six answer colours a room can still call out (candy red,
+evergreen, gold, ice, berry and silver violet). A strand of string lights
+twinkles along the top edge, snow drifts through, a tree and a snowflake drawn
+in lines of light sit in the lower corners, the wheel turns red, green, gold
+and ice with a tree in its hub, and every screen wears a "NEON NOEL" badge.
+Like Code Red it is looks only, rides the game to every screen, and keeps still
+for reduced motion (the snow stops falling altogether).
+
+The theme switch is three-way now — **Neon**, **Code Red** and **Neon Noel**:
+three cards on the setup screen, in the lobby and on the remote, and one small
+button on the home screen and the control screen's header that steps to the
+next theme with each tap.
+
+A new game opens in Neon Noel from **December 1 through January 6** (on the
+host's own calendar, both days included) and in neon the rest of the year. The
+host can switch away from it, or to it, at any time.
 
 ### Hosting from more than one device
 
@@ -1037,11 +1063,12 @@ without the hash ever being readable, is in
    categories you want, and the rounds and questions-per-round ceilings trim
    the rest away, drawn at random. Several hundred questions across thirty
    categories is a library — this is where it becomes a three-round night.
-3. Read the review screen. The ↻ on a question writes a different one for that
-   slot, the bin drops it, and **drop category** takes a whole category out of
-   the game. Rounds are allowed to end up different lengths. The blocks are not
-   in playing order — which category comes up in which round is the wheel's
-   decision.
+3. Read the review screen, and shape the set there: rewrite, reorder, pin and
+   add questions, one category at a time (see
+   [The review screen](#the-review-screen-editing-the-set) below). The blocks
+   are not in playing order — which category comes up in which round is the
+   wheel's decision — but the questions inside each block are played in the
+   order shown. **SAVE DRAFT** keeps the set to finish later.
 4. **APPROVE & OPEN LOBBY** → you get a PIN and a QR code, and you are seated
    as a player automatically. The lobby shows the host password one last time
    (behind an eye toggle, because a laptop on a bar table gets read over
@@ -1090,6 +1117,49 @@ Two host-only panels sit outside a game: **pool** edits the categories the
 end-of-round vote offers, and **data** shows the likes and votes collected
 across every game this browser has hosted. Both are reachable from the start
 screen as well as from the control screen.
+
+### The review screen: editing the set
+
+Every category is its own panel, and nothing done to one touches the others —
+a category being rewritten shows its own spinner while the rest stay usable.
+
+- **↻ on a question** writes a different question for that slot, in the same
+  format and at the same level. *Different* is checked, not hoped for: the
+  model is sent every question already in the game (with its answer) as an
+  avoid list, asked for a few spare candidates, and each one is compared
+  against the rest of the round (`src/services/reviewTools.ts`). A reworded
+  copy — same words, or the same non-trivial answer — is refused; if nothing
+  new enough comes back after one retry, the question is left alone and the
+  card says why.
+- **The sliders icon** opens the options: *Fresh question* or *Same idea, new
+  level* (the same subject rewritten harder or easier), the difficulty
+  (Everyday, High school, Pub quiz, Expert), the format (keep it, any format
+  you allow, or a specific one), and a prompt for that one question.
+- **The pencil** edits a question by hand; **WRITE ONE** on a category adds
+  one. Both use the importer's own converter, so a question written here is
+  graded like an imported row, and a row the importer would refuse is refused
+  with the importer's reason.
+- **📌 pins** a question. **REGENERATE CATEGORY** rewrites everything else in
+  the round — how many questions, which level, the game's format mix or ones
+  you pick — and leaves pinned questions where they are. **GENERATE MORE**
+  adds to the end. **ADD A CATEGORY** at the bottom writes a whole new round;
+  the pool's categories (and Christmas) are suggested.
+- **Instructions for this category** ("all about 80s movies", "nothing about
+  sports stats") are sent with every regeneration in that category, unless a
+  question is given a prompt of its own.
+- **Order.** Drag a question by its grip, or use the arrows. The number on a
+  card is the position it is played in — the round is dealt in exactly that
+  order.
+- **SAVE DRAFT** keeps the set — every question in order, the pins and each
+  category's instructions — in this browser, listed under **SAVED DRAFTS** on
+  the setup screen with **Load** and **Delete**; saving again from a loaded
+  draft overwrites it. The review also saves itself as you go, so a reload
+  offers to **Resume** it; that copy is cleared once the game is approved or
+  restarted. **CSV** downloads the set in the import format, to keep, edit in
+  a sheet, or load on another machine through **IMPORT MY OWN QUESTIONS**.
+
+`npm run check-review-tools` checks the duplicate detection, the request the
+model is sent, pinning and reordering, drafts and the CSV round trip.
 
 ### How a round is played
 

@@ -8,7 +8,9 @@ export const AVATARS = [
   '🦉', '🦅', '🦆', '🦢', '🦜', '🦩', '🦚', '🦈', '🐬', '🐳', '🐋', '🐟',
   '🐠', '🐡', '🦐', '🦞', '🦀', '🦑', '🐌', '🦋', '🐛', '🐜', '🐝', '🐞',
   // Costumes, for Code Red nights (and anyone who wants one the rest of the year).
-  '🎃', '💀', '🧛', '🧟', '🧙', '🕷️', '😈', '🦴'
+  '🎃', '💀', '🧛', '🧟', '🧙', '🕷️', '😈', '🦴',
+  // And for Neon Noel nights (or any other night someone feels festive).
+  '🎅', '🤶', '⛄', '🦌', '🧝', '🎄', '🐧', '❄️'
 ];
 
 export const AVATAR_COLORS = [
@@ -22,7 +24,9 @@ export const AVATAR_ACCESSORIES = [
   '', // None
   '👓', '🕶️', '🎩', '🧢', '👑', '🎧', '🎀', '🌹', '⭐', '🌙', '🔥', '💡', '🎮', '🎸', 
   '🍕', '🍔', '🏆', '🥇', '💎', '🎈', '🪄', '📷', '📱', '💻', '💼', '☂️',
-  '🕯️', '🕸️', '🧹', '🪦'
+  '🕯️', '🕸️', '🧹', '🪦',
+  // Neon Noel's ('⭐' is already above).
+  '🎁', '🔔', '🧣', '🎄'
 ];
 
 export const CATEGORIES: Category[] = [
@@ -37,6 +41,14 @@ export const CATEGORIES: Category[] = [
   { id: 'music', name: 'Music', icon: '🎵', color: 'bg-teal-500' },
   { id: 'food', name: 'Food', icon: '🍔', color: 'bg-amber-500' },
 ];
+
+/**
+ * The seasonal category. Not in `CATEGORIES`, so an ordinary night never
+ * draws it — a generated game under the Christmas theme deals it in as one of
+ * its rounds instead (see `generateGame`), and a host can add it to any game
+ * from the review screen's ADD A CATEGORY.
+ */
+export const CHRISTMAS_CATEGORY: Category = { id: 'christmas', name: 'Christmas', icon: '🎄', color: 'bg-red-500' };
 
 export const BOT_NAMES = [
   'QuizMaster99', 'TriviaTitan', 'BrainyBot', 'FastFinger', 'KnowItAll', 'Guesser', 'SmartyPants', 'QuizWiz'

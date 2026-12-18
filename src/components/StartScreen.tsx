@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ThemeToggle from './ThemeToggle';
 import CodeRedBadge from './CodeRedBadge';
+import NeonNoelBadge from './NeonNoelBadge';
 import { useGame } from '../context/GameContext';
 import Button from './Button';
 import Instructions from './Instructions';
@@ -13,6 +14,7 @@ import omniflexLogo from '../assets/omniflex-logo.webp';
 const StartScreen: React.FC = () => {
   const { initHost, initJoin, initHostResume, theme, setTheme } = useGame();
   const codeRed = theme === 'code-red';
+  const christmas = theme === 'christmas';
   const [showPool, setShowPool] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
 
@@ -57,6 +59,16 @@ const StartScreen: React.FC = () => {
           <div className="mb-8 flex flex-col items-center gap-3">
             <p className="font-creep text-3xl text-neon-blue neon-text">Trick or Trivia</p>
             <CodeRedBadge label="Halloween Night" />
+          </div>
+        ) : christmas ? (
+          // Neon Noel keeps the HUD voice — Orbitron, spaced out, glowing —
+          // and only changes what it says, so the hero reads as OmniTrivia
+          // at Christmas rather than as a different app.
+          <div className="mb-8 flex flex-col items-center gap-3">
+            <p className="font-hud text-xl md:text-2xl font-black uppercase tracking-[0.3em] text-neon-blue neon-text text-center">
+              Let it glow
+            </p>
+            <NeonNoelBadge label="Holiday Edition" />
           </div>
         ) : (
           <p className="text-slate-400 mb-8 text-xl tracking-widest uppercase">Elevate</p>
@@ -125,8 +137,9 @@ const StartScreen: React.FC = () => {
             <ListPlus size={14} /> category pool
           </button>
         </div>
-        {/* Halloween, for whoever hosts from this browser next. Players
-            joining a game wear their host's theme whatever this says. */}
+        {/* The theme, for whoever hosts from this browser next — Neon, Code
+            Red or Neon Noel, a tap steps through them. Players joining a game
+            wear their host's theme whatever this says. */}
         <div className="mt-4">
           <ThemeToggle theme={theme} onChange={setTheme} compact />
         </div>

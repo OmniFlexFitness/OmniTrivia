@@ -248,6 +248,12 @@ export const questionsFromGenerated = (
   category: string,
   generated: readonly GeneratedQuestion[],
   stamp: number = Date.now(),
+  /**
+   * The level the questions were asked for, stamped on each one so the review
+   * screen can show it and a "same idea, harder" rewrite knows where it is
+   * starting from. Omitted (an older caller, a probe), they carry none.
+   */
+  difficulty?: QuestionDifficulty,
 ): Question[] =>
   generated.flatMap((q, index) => {
     const result = rowToQuestion(
@@ -267,8 +273,137 @@ export const questionsFromGenerated = (
       console.warn(`Dropped a generated ${q.type} question (${result.skip}): ${q.text}`);
       return [];
     }
-    return [result.question];
+    return [difficulty ? { ...result.question, difficulty } : result.question];
   });
+
+/**
+ * What the review screen can add to a request, on top of the category, the
+ * count, the formats and the level.
+ */
+export interface GenerationOptions {
+  /**
+   * Questions already in the game — their wording, and their answers — that
+   * must not come back, reworded or otherwise. Without this a regenerated
+   * question was very often the one it replaced in different words: the model
+   * has no idea what is already on the screen, and "a question about Science"
+   * has a few favourite answers.
+   */
+  avoid?: readonly string[];
+  /** The host's own prompt for these questions. Trimmed and capped. */
+  instructions?: string;
+  /**
+   * "Same idea" mode: rewrite this question's subject at the requested level
+   * and format, as a new question rather than the same one reworded.
+   */
+  basis?: Question;
+}
+
+/** How long a host's prompt may be. A paragraph is plenty, and the cap keeps
+ * a pasted essay from crowding the format rules out of the request. */
+export const MAX_INSTRUCTIONS_LENGTH = 500;
+
+/** How many earlier questions the avoid list carries, and how much of each.
+ * A fifteen-round game is about a hundred questions; the last sixty of the
+ * list (see `avoidListFor` for what it puts last), each cut to a line, is
+ * enough to steer by and keeps the request small. */
+const MAX_AVOID_ENTRIES = 60;
+const MAX_AVOID_CHARS = 160;
+
+const clip = (text: string, max: number): string => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+};
+
+/**
+ * The answer a question is marked right for, in words, for the "same idea"
+ * block — so the model can see the fact the question was about and steer to a
+ * different angle on it.
+ */
+const answerInWords = (question: Question): string => {
+  const options = question.options ?? [];
+  switch (question.type ?? QuestionType.MULTIPLE_CHOICE) {
+    case QuestionType.MULTI_SELECT:
+      return (question.correctIndices ?? [question.correctIndex])
+        .map((index) => options[index])
+        .filter(Boolean)
+        .join(" | ");
+    case QuestionType.SLIDER:
+    case QuestionType.RANGE:
+      return options[3] === options[4] ? `${options[3]}` : `${options[3]}-${options[4]}`;
+    case QuestionType.PUZZLE:
+      return options.join(" | ");
+    case QuestionType.MATCH:
+    case QuestionType.CATEGORIZE:
+      return options.map((item, i) => `${item} = ${question.pairs?.[i] ?? ""}`).join(" | ");
+    case QuestionType.TYPE_ANSWER:
+    case QuestionType.SCRAMBLE:
+    case QuestionType.NUMBER:
+    case QuestionType.PIN:
+      return options[0] ?? "";
+    default:
+      return options[question.correctIndex] ?? "";
+  }
+};
+
+/**
+ * The user message for one generation request, as a pure function so the
+ * probe can read exactly what the model is told.
+ *
+ * With no options it is the request the app has always sent. Each option
+ * adds a block after the format rules, so the rules a question has to pass
+ * still come first and the host's prompt cannot talk the model out of them:
+ * it is told to follow the prompt "unless it contradicts the format rules".
+ */
+export const buildGenerationRequest = (
+  category: string,
+  count: number,
+  allowed: readonly QuestionType[],
+  difficulty: QuestionDifficulty,
+  options: GenerationOptions = {},
+): string => {
+  const mix = formatMix(allowed, count);
+  let content =
+    `Write ${count} trivia questions about "${category}" for a mixed room.\n` +
+    `${difficultyBrief(difficulty)}\n` +
+    `${mix}\n\n` +
+    `Formats you may use, and how to fill each one:\n` +
+    allowed.map((type) => `- ${TYPE_INSTRUCTIONS[type]}`).join("\n") +
+    `\n\nFor every question: explanation is a one-sentence fun fact ` +
+    `worth reading aloud. map is "" except on PIN. unit is "" unless ` +
+    `the format uses one.`;
+
+  const instructions = clip(options.instructions ?? "", MAX_INSTRUCTIONS_LENGTH);
+  if (instructions) {
+    content +=
+      `\n\nThe host's instructions for these questions (follow them unless ` +
+      `they contradict the format rules): ${instructions}`;
+  }
+
+  if (options.basis) {
+    const answer = clip(answerInWords(options.basis), MAX_AVOID_CHARS);
+    content +=
+      `\n\nSame idea: rewrite this question's idea — the same subject/fact ` +
+      `area — as a NEW question at the difficulty above (different wording and ` +
+      `a different angle or answer if the difficulty demands it); do not ` +
+      `return the original question: ${clip(options.basis.text, MAX_AVOID_CHARS * 2)}` +
+      `${answer ? ` (answer: ${answer})` : ""}`;
+  }
+
+  // The END of the list is what survives the cut, so callers put what
+  // matters most last: `avoidListFor` puts the round being written for after
+  // every other round, so in a big game it is the far-off rounds that drop
+  // out, never the category the model is writing for.
+  const avoid = [...new Set((options.avoid ?? []).map((text) => clip(text, MAX_AVOID_CHARS)).filter(Boolean))]
+    .slice(-MAX_AVOID_ENTRIES);
+  if (avoid.length > 0) {
+    content +=
+      `\n\nAlready in this game — do NOT repeat any of these, and do not ask ` +
+      `about the same fact, person, place, thing or answer in different words:\n` +
+      avoid.map((text, i) => `${i + 1}. ${text}`).join("\n");
+  }
+
+  return content;
+};
 
 export interface GenerationResult {
   questions: Question[];
@@ -296,6 +431,8 @@ export const generateQuestions = async (
   types: readonly QuestionType[] = GENERATABLE_TYPES,
   /** How hard to pitch them. High school unless the host says otherwise. */
   difficulty: QuestionDifficulty = DEFAULT_DIFFICULTY,
+  /** What to steer clear of, the host's prompt, a question to rewrite. */
+  options: GenerationOptions = {},
 ): Promise<GenerationResult> => {
   if (!client) {
     return fallback(
@@ -306,7 +443,6 @@ export const generateQuestions = async (
   }
 
   const allowed = types.length > 0 ? [...new Set(types)] : GENERATABLE_TYPES;
-  const mix = formatMix(allowed, count);
 
   try {
     const response = await withTimeout(
@@ -318,15 +454,7 @@ export const generateQuestions = async (
         messages: [
           {
             role: "user",
-            content:
-              `Write ${count} trivia questions about "${category}" for a mixed room.\n` +
-              `${difficultyBrief(difficulty)}\n` +
-              `${mix}\n\n` +
-              `Formats you may use, and how to fill each one:\n` +
-              allowed.map((type) => `- ${TYPE_INSTRUCTIONS[type]}`).join("\n") +
-              `\n\nFor every question: explanation is a one-sentence fun fact ` +
-              `worth reading aloud. map is "" except on PIN. unit is "" unless ` +
-              `the format uses one.`,
+            content: buildGenerationRequest(category, count, allowed, difficulty, options),
           },
         ],
         output_config: {
@@ -356,7 +484,7 @@ export const generateQuestions = async (
       );
     }
 
-    const questions = questionsFromGenerated(category, parsed.questions);
+    const questions = questionsFromGenerated(category, parsed.questions, Date.now(), difficulty);
     if (questions.length === 0) {
       return fallback(category, count, "The model returned no usable questions.");
     }

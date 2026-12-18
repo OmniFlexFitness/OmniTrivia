@@ -27,8 +27,9 @@ import {
   subscribeToMessages,
 } from "../services/broadcastBus";
 import { publicAwayIds, seatsOf } from "../services/snapshot";
-import { readThemePreference, useApplyTheme } from "../services/theme";
+import { useApplyTheme } from "../services/theme";
 import CodeRedBadge from "./CodeRedBadge";
+import NeonNoelBadge from "./NeonNoelBadge";
 import AvatarDisplay from "./AvatarDisplay";
 import PrizePodium from "./PrizePodium";
 import BracketView, { MatchupCard, SideTag } from "./BracketView";
@@ -1614,9 +1615,13 @@ const BroadcastScreen: React.FC = () => {
   const [hostSeenAt, setHostSeenAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [outOfDate, setOutOfDate] = useState(false);
-  // The host's theme. Until a snapshot names one, whatever this machine last
-  // hosted with — usually the same laptop the projector is plugged into.
-  useApplyTheme(snapshot?.theme, readThemePreference());
+  // The host's theme. Until a snapshot names one, neon — the same as every
+  // other window that has not heard from the host yet (player phones too).
+  // Not `readThemePreference()`: that is the theme a *new game* opens in,
+  // which is seasonal, so in December this screen would flash Neon Noel's
+  // snow and badge before snapping to a host who picked Neon or Code Red,
+  // while the phones in the same room flashed neon. See DEFAULT_THEME.
+  useApplyTheme(snapshot?.theme);
   // The channel is shared by the whole origin, so a second host tab would
   // otherwise flip this screen between two different games. Follow the first
   // host we hear from, and only switch once it has gone quiet.
@@ -1803,6 +1808,7 @@ const BroadcastScreen: React.FC = () => {
             OMNI<span className="text-white">TRIVIA</span>
           </div>
           <CodeRedBadge label="Halloween Night" />
+          <NeonNoelBadge label="Holiday Edition" />
         </div>
 
         <div className="flex items-center gap-5 text-sm font-mono uppercase tracking-widest text-slate-500">
