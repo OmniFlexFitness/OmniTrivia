@@ -46,6 +46,7 @@ import {
   avoidListFor,
   candidateCount,
   editorRowToQuestion,
+  isNearDuplicate,
   moveItem,
   partitionDistinct,
   replaceTargets,
@@ -825,6 +826,43 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  /**
+   * Questions a review action has accepted for a round but that may not be in
+   * `stateRef` yet, by the round's `reviewId`.
+   *
+   * Two regenerations in one round can be in flight at once — the host clicks
+   * ↻ on question 2 and then on question 4 — and each was checked against the
+   * round as it stood when it *started*. If both come back with the same new
+   * question, neither request saw the other's, and both would go in. Checking
+   * against `stateRef` when each answer lands is not enough on its own either:
+   * `stateRef` only catches up when React renders, and two answers can arrive
+   * between renders. So every accepted question is noted here the moment it
+   * is accepted, the next answer is checked against the round *and* this
+   * list, and the entries are pruned once a render shows them in the round.
+   */
+  const acceptedInFlight = useRef(new Map<string, Question[]>());
+  useEffect(() => {
+    for (const [reviewId, accepted] of acceptedInFlight.current) {
+      const round = state.roundsConfig.find((rc) => rc.reviewId === reviewId);
+      const waiting = round ? accepted.filter((q) => !round.questions.includes(q)) : [];
+      if (waiting.length > 0) acceptedInFlight.current.set(reviewId, waiting);
+      else acceptedInFlight.current.delete(reviewId);
+    }
+  }, [state.roundsConfig]);
+
+  /** A round's questions as they will be once every accepted answer is in. */
+  const roundAsAccepted = (reviewId: string): Question[] => [
+    ...(stateRef.current.roundsConfig.find((rc) => rc.reviewId === reviewId)?.questions ?? []),
+    ...(acceptedInFlight.current.get(reviewId) ?? []),
+  ];
+
+  const noteAccepted = (reviewId: string, questions: readonly Question[]): void => {
+    acceptedInFlight.current.set(reviewId, [
+      ...(acceptedInFlight.current.get(reviewId) ?? []),
+      ...questions,
+    ]);
+  };
 
   /**
    * What this room's host password hashes to, once there is a room.
@@ -3325,6 +3363,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
+    // The candidate was distinct from the round as it stood when this started.
+    // Another regeneration in the same round may have landed since, with the
+    // very same question, so check again against the round as it now is plus
+    // anything accepted that has not rendered yet. The original is left out:
+    // it is the slot being replaced.
+    const neighbours = roundAsAccepted(reviewId).filter((q) => q !== original);
+    if (isNearDuplicate(replacement, neighbours)) {
+      return {
+        ok: false,
+        reason:
+          "Another question in this round was just regenerated into the same question, so this one was left alone. Try again.",
+      };
+    }
+    noteAccepted(reviewId, [replacement]);
+
     setState((prev) => {
       const next = withRoundQuestions(
         prev,
@@ -3422,6 +3475,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     // a short result keeps every old question it did not replace; asked for
     // a shorter round, the round still ends at the length chosen.
     const keepLeftovers = Math.max(0, Math.min(targets.length - fresh, needed - fresh));
+    // Noted so a ↻ elsewhere in this round that lands before the next render
+    // is checked against these too (see `acceptedInFlight`).
+    noteAccepted(reviewId, result.questions);
     setState((prev) =>
       withRoundQuestions(
         prev,
@@ -3467,11 +3523,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!stateRef.current.roundsConfig.some((rc) => rc.reviewId === reviewId)) {
       return { ok: false, reason: "That round was dropped while its questions were being written." };
     }
-    setState((prev) =>
-      withRoundQuestions(prev, (rc) => rc.reviewId === reviewId, (rc) => [...rc.questions, ...result.questions]),
+    // Re-checked against the round as it now is, for the same reason as a
+    // single regeneration: a ↻ elsewhere in this round may have landed one of
+    // these very questions while this batch was being written.
+    const fresh = result.questions.reduce<Question[]>(
+      (kept, q) => (isNearDuplicate(q, [...roundAsAccepted(reviewId), ...kept]) ? kept : [...kept, q]),
+      [],
     );
-    return result.questions.length < needed
-      ? { ok: true, note: `Only ${result.questions.length} of ${needed} came back different enough from the rest.` }
+    if (fresh.length === 0) {
+      return {
+        ok: false,
+        reason: "Everything that came back is already in this round, so nothing was added. Try again.",
+      };
+    }
+    noteAccepted(reviewId, fresh);
+    setState((prev) =>
+      withRoundQuestions(prev, (rc) => rc.reviewId === reviewId, (rc) => [...rc.questions, ...fresh]),
+    );
+    return fresh.length < needed
+      ? { ok: true, note: `Only ${fresh.length} of ${needed} came back different enough from the rest.` }
       : { ok: true };
   };
 
