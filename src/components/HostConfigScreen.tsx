@@ -17,6 +17,7 @@ import BotsToggle from './BotsToggle';
 import TypedAnswersToggle from './TypedAnswersToggle';
 import DifficultyPicker from './DifficultyPicker';
 import QuestionFormatsPicker from './QuestionFormatsPicker';
+import SavedDraftsPanel from './SavedDraftsPanel';
 import { readFormatPreference, saveFormatPreference } from '../services/formatPreference';
 import { QuestionType } from '../types';
 
@@ -130,6 +131,11 @@ const HostConfigScreen: React.FC = () => {
         )}
 
         <div className="space-y-8">
+          {/* A set already shaped on the review screen, kept on this device.
+              First, because a host with one usually came back for it. Renders
+              nothing when there are no drafts. */}
+          <SavedDraftsPanel />
+
           <div>
             <label className="block text-slate-400 mb-2 text-sm uppercase tracking-wider">Game Name</label>
             <input

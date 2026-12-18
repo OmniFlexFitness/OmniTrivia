@@ -9,16 +9,25 @@
  * apply to every question and examples on both sides of the line, and the
  * host can move it.
  *
+ * Four levels now: the review screen can ask for any one question again at
+ * a different level, and "make this one harder" needs somewhere to go above
+ * the pub quiz.
+ *
  * Kept free of imports so the generator, the setup screen and the probes
  * all read one table.
  */
 
-export type QuestionDifficulty = "everyday" | "school" | "quiz";
+export type QuestionDifficulty = "everyday" | "school" | "quiz" | "expert";
 
 /** The level a host gets until they choose another. */
 export const DEFAULT_DIFFICULTY: QuestionDifficulty = "school";
 
-export const DIFFICULTY_LEVELS: QuestionDifficulty[] = ["everyday", "school", "quiz"];
+/**
+ * Easiest first. Expert is last and deliberately never the default: it exists
+ * for the review screen, where a host swaps one question in a set for a
+ * harder one, and for the night the room really is a quiz team.
+ */
+export const DIFFICULTY_LEVELS: QuestionDifficulty[] = ["everyday", "school", "quiz", "expert"];
 
 export interface DifficultyInfo {
   /** What the setup screen calls it. */
@@ -96,6 +105,34 @@ export const DIFFICULTY: Record<QuestionDifficulty, DifficultyInfo> = {
       "wrote Pride and Prejudice?'. Too hard even here: 'Who was the last " +
       "emperor of the Western Roman Empire?', 'Who played the saxophone on " +
       "Baker Street?'.",
+  },
+  /*
+   * The level above the pub quiz, for a host who wants one question in a set
+   * to sort the fans from the rest, or a room that really is a quiz team. It
+   * is harder in what it asks, never in how it asks it: the same single
+   * defensible answer, the same plain sentence, and an answer the room
+   * recognises once it is read out — a question nobody has heard the answer
+   * to is not hard, it is just unfair.
+   */
+  expert: {
+    label: "Expert",
+    blurb: "Rewards people who really know the subject — still one clear answer the room recognises once it is read out.",
+    brief:
+      "Difficulty: EXPERT. Questions that reward somebody who really knows " +
+      "the subject: a fan, a graduate in it, a pub-quiz regular. They are " +
+      "harder in what they ask, never in how they ask it — one plain " +
+      "sentence, no trick wording, and exactly one defensible, verifiable " +
+      "answer. The test for every question: would someone who follows this " +
+      "subject know it, and would the rest of the room recognise the answer " +
+      "and say 'of course' once it is read out? If the answer is obscure for " +
+      "its own sake — a minor character, a session player, a precise " +
+      "statistic, a date to the day — it is not expert, it is unfair; find a " +
+      "fact that is famous among people who know the field. Right level: " +
+      "'Who was the last emperor of the Western Roman Empire?', 'Which Bronte " +
+      "sister published as Currer Bell?', 'Which element is most abundant in " +
+      "the Earth's crust by mass?'. Too hard even here: 'What was the B-side " +
+      "of the band's second single?', 'How many runs did the batter score in " +
+      "his debut season?', anything that needs two facts to work out.",
   },
 };
 

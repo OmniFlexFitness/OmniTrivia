@@ -8,12 +8,14 @@ import React, {
 } from "react";
 import {
   Answer,
+  Category,
   CategoryContent,
   GameState,
   GamePhase,
   GameMode,
   LaneStatus,
   Player,
+  Question,
   QuestionType,
   RemoteCommand,
   RoundConfig,
@@ -31,10 +33,40 @@ import {
   AVATARS,
   AVATAR_COLORS,
   CATEGORIES,
+  CHRISTMAS_CATEGORY,
 } from "../constants";
-import { GENERATABLE_TYPES, generateQuestions } from "../services/claudeService";
+import {
+  GENERATABLE_TYPES,
+  MAX_INSTRUCTIONS_LENGTH,
+  generateQuestions,
+} from "../services/claudeService";
+import {
+  EditorRow,
+  avoidLine,
+  avoidListFor,
+  candidateCount,
+  editorRowToQuestion,
+  moveItem,
+  partitionDistinct,
+  replaceUnlocked,
+  uniqueId,
+  withFreshIds,
+  withReviewIds,
+} from "../services/reviewTools";
+import {
+  AUTOSAVE_ID,
+  DraftInput,
+  SaveDraftResult,
+  clearAutosave,
+  deleteDraft,
+  getDraft,
+  saveDraft,
+  writeAutosave,
+} from "../services/drafts";
+import { readCategoryPool } from "../services/categoryPool";
 import { botAnswerFor } from "../services/botAnswers";
 import {
+  categoryFor,
   describeSkipped,
   fetchDefaultQuestionBank,
   parseImportDataWithReport,
@@ -119,6 +151,7 @@ import {
 } from "../services/bots";
 import {
   formatsToGenerate,
+  readFormatPreference,
   readTypedAnswersPreference,
   saveTypedAnswersPreference,
 } from "../services/formatPreference";
@@ -397,18 +430,55 @@ interface GameContextType extends GameState {
   restartGame: () => void;
   playAgain: () => void;
   /**
-   * Rewrite one question in place. Returns false when generation failed and the
-   * question was left alone, so the review screen can say so rather than
+   * Rewrite one question in place, as a question that is really different from
+   * it and from everything else in the round. With no options it keeps the
+   * slot's format and the question's own level. Resolves to why not when
+   * nothing was replaced, so the review screen can say so rather than
    * spinning and quietly changing nothing.
    */
   regenerateQuestion: (
     roundNumber: number,
     questionIndex: number,
-  ) => Promise<boolean>;
+    opts?: RegenerateOptions,
+  ) => Promise<ReviewResult>;
   /** Drop one question from a round. */
   removeQuestion: (roundNumber: number, questionIndex: number) => void;
   /** Drop a whole round — the category and every question under it. */
   removeRound: (roundNumber: number) => void;
+
+  /* --- the review screen's editing tools --- *
+   * Every one names its round by number — the number on the panel the host
+   * clicked — and none of them touches another round. The ones that wait on
+   * Claude find their round again by its `reviewId` when the answer comes
+   * back, so two rounds can be regenerating at once, and a round dropped in
+   * the meantime simply takes its answer with it. */
+  /** Rewrite every question in a round that is not pinned. */
+  regenerateRound: (roundNumber: number, opts?: RoundGenerationOptions) => Promise<ReviewResult>;
+  /** Write `count` new questions onto the end of a round. */
+  addGeneratedQuestions: (
+    roundNumber: number,
+    count: number,
+    opts?: Omit<RoundGenerationOptions, "count">,
+  ) => Promise<ReviewResult>;
+  /** Add a hand-written question, read exactly as an imported row is. */
+  addManualQuestion: (roundNumber: number, row: EditorRow) => ReviewResult;
+  /** Replace a question with the host's edit of it, keeping its id and place. */
+  updateQuestion: (roundNumber: number, questionIndex: number, row: EditorRow) => ReviewResult;
+  /** Move a question within its round. The new order is the play order. */
+  moveQuestion: (roundNumber: number, from: number, to: number) => void;
+  /** Move a question to the end of another round. */
+  moveQuestionToRound: (fromRound: number, questionIndex: number, toRound: number) => void;
+  /** Pin or unpin a question, so a category regenerate leaves it alone. */
+  toggleQuestionLock: (questionId: string) => void;
+  /** The category's standing prompt, used by every regeneration in it. */
+  setRoundInstructions: (roundNumber: number, text: string) => void;
+  /** Generate a whole new category and add it as a round. */
+  addRound: (categoryName: string, opts?: RoundGenerationOptions) => Promise<ReviewResult>;
+  /** Save what is on the review screen, over the draft it came from if any. */
+  saveReviewDraft: (name?: string) => SaveDraftResult;
+  /** Open a saved draft (or the autosave) on the review screen. */
+  loadReviewDraft: (id: string) => ReviewResult;
+  deleteReviewDraft: (id: string) => void;
 
   /* --- host controls for running a live round --- *
    * Every question-level control now names the matchup it applies to: there is
@@ -426,6 +496,34 @@ interface GameContextType extends GameState {
   endRoundNow: () => void;
   toggleAutoAdvance: () => void;
   openBroadcast: () => void;
+}
+
+/** What a review-screen edit came to: done, or why not, in a host's words. */
+export type ReviewResult = { ok: true; note?: string } | { ok: false; reason: string };
+
+/** How one question is rewritten. Every field is optional. */
+export interface RegenerateOptions {
+  /** Omitted: the question's own level, or the night's. */
+  difficulty?: QuestionDifficulty;
+  /** Omitted: the slot's current format. "any": every format the host allows. */
+  format?: QuestionType | "any";
+  /**
+   * "fresh" (the default) is a new question on anything in the category;
+   * "same-idea" rewrites this one's subject at the requested level.
+   */
+  mode?: "fresh" | "same-idea";
+  /** A prompt for this question. Omitted: the category's prompt, if any. */
+  instructions?: string;
+}
+
+/** How a batch of questions for one round is written. */
+export interface RoundGenerationOptions {
+  /** How many questions the round should end up with (regenerate) or gets (add). */
+  count?: number;
+  difficulty?: QuestionDifficulty;
+  /** Omitted or empty: the game's mix (the format picker's choice). */
+  formats?: QuestionType[];
+  instructions?: string;
 }
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -1593,6 +1691,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
 
+      // A Christmas night has a Christmas round. The seasonal category is not
+      // in CATEGORIES — an ordinary night should never draw it — so under the
+      // Christmas theme it takes the last slot of the draw, unless it is
+      // somehow there already. The last slot rather than the first because the
+      // draw is shuffled anyway (and so are the rounds, below): which slot it
+      // takes says nothing about when it is played. The theme itself lands in
+      // the same change as this (Neon Noel), so it is compared as a string
+      // until the Theme type names it.
+      if (
+        (stateRef.current.theme as string) === "christmas" &&
+        rounds >= 1 &&
+        !selectedCats.some((category) => category.id === CHRISTMAS_CATEGORY.id)
+      ) {
+        selectedCats[selectedCats.length - 1] = CHRISTMAS_CATEGORY;
+      }
+
       // Typed answers stay out unless the host switched them on, whatever the
       // picker remembers from a night that had them.
       const allowed = formatsToGenerate(
@@ -1660,6 +1774,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         // A round that failed is gone, so the game is the rounds that are left.
         totalRounds: newRoundsConfig.length,
         contentWarning,
+        // A new set is a new review: nothing pinned, no draft it belongs to.
+        lockedQuestionIds: [],
+        reviewDraftId: null,
         phase: GamePhase.REVIEW,
       }));
     } catch (error: any) {
@@ -1847,6 +1964,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         totalRounds: roundsConfig.length,
         questionsPerRound: longestRound(roundsConfig),
         importPreview: contents,
+        lockedQuestionIds: [],
+        reviewDraftId: null,
         phase: GamePhase.REVIEW,
       };
     });
@@ -1911,6 +2030,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       };
 
       const alreadySeated = prev.players.some((p) => p.isHost);
+
+      // The set is approved, so the safety copy of the review has done its
+      // job. Left behind, it would offer to "resume" a game that is already
+      // being played. (A saved draft stays: that one the host asked for.)
+      clearAutosave();
 
       return {
         ...prev,
@@ -2849,6 +2973,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       clearHostSession();
       hostProofRef.current = null;
       releaseRoom(hostId.current, stateRef.current.gamePin);
+      // RESTART is deliberate, so the review's autosave goes with it — that
+      // is what keeps the autosave a net for the reload nobody meant rather
+      // than a copy of every set ever thrown away. Saved drafts stay.
+      clearAutosave();
     }
 
     seatUids.current.clear();
@@ -2882,6 +3010,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       roomWarning: null,
       roundsConfig: [],
       importPreview: null,
+      lockedQuestionIds: [],
+      reviewDraftId: null,
       bracket: [],
       championId: null,
       lanes: [],
@@ -2968,58 +3098,562 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     return reason;
   };
 
+  /* ---------------------------------------------------------------- *
+   * The review screen's editing tools
+   *
+   * Everything a host can do to a set between GENERATE & REVIEW (or an
+   * import) and APPROVE & OPEN LOBBY. Rounds are named by their number rather
+   * than by their category, here and everywhere below: a game with more
+   * rounds than categories plays one twice, and an id lookup would edit
+   * whichever copy came first however many times the host clicked — on a
+   * round they were not looking at.
+   *
+   * The edits that wait on Claude take seconds, and the screen stays live
+   * while they do: the host can reorder another round, drop one, or start a
+   * second regeneration. So such an edit does not hold on to a round number
+   * across the wait. It notes the round's `reviewId` when it starts, and
+   * applies to whichever round still carries that id when the answer comes
+   * back — or to nothing, if that round has been dropped meanwhile. A
+   * question is found again the same way, by its id rather than its slot.
+   * ---------------------------------------------------------------- */
+
+  /**
+   * The stable handle of the round with this number, stamping one on it first
+   * if it has none (a set restored from a save made before handles existed).
+   */
+  const reviewIdFor = (roundNumber: number): string | null => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    if (!round) return null;
+    if (round.reviewId) return round.reviewId;
+    const reviewId = uniqueId("round");
+    setState((prev) => ({
+      ...prev,
+      roundsConfig: prev.roundsConfig.map((rc) =>
+        rc.roundNumber === roundNumber && !rc.reviewId ? { ...rc, reviewId } : rc,
+      ),
+    }));
+    return reviewId;
+  };
+
+  // Every round on the review screen carries its handle from the moment the
+  // screen opens, so the panels can be keyed by it and nothing an async edit
+  // does has to stamp one mid-flight.
+  useEffect(() => {
+    if (state.phase !== GamePhase.REVIEW) return;
+    if (state.roundsConfig.every((round) => round.reviewId)) return;
+    setState((prev) => ({ ...prev, roundsConfig: withReviewIds(prev.roundsConfig) }));
+  }, [state.phase, state.roundsConfig]);
+
+  /**
+   * A round's questions replaced, with the totals kept honest: the lobby
+   * advertises the longest round, and the game is however many rounds are
+   * left. Every review edit that changes a round's questions goes through
+   * this, and it is a no-op once the screen has moved on — an answer that
+   * comes back after APPROVE & OPEN LOBBY must not rewrite a game in play.
+   */
+  const withRoundQuestions = (
+    prev: GameState,
+    match: (round: RoundConfig) => boolean,
+    update: (round: RoundConfig) => Question[] | null,
+  ): GameState => {
+    if (prev.phase !== GamePhase.REVIEW) return prev;
+    const target = prev.roundsConfig.findIndex(match);
+    if (target === -1) return prev;
+    const questions = update(prev.roundsConfig[target]);
+    if (!questions || questions.length === 0) return prev;
+    const roundsConfig = [...prev.roundsConfig];
+    roundsConfig[target] = { ...roundsConfig[target], questions };
+    return {
+      ...prev,
+      roundsConfig,
+      totalRounds: roundsConfig.length,
+      questionsPerRound: longestRound(roundsConfig),
+    };
+  };
+
+  /** The formats "any format" means for this host: their picker, less typed answers when those are off. */
+  const allowedFormats = (): QuestionType[] =>
+    formatsToGenerate(readFormatPreference(), stateRef.current.typedAnswersEnabled);
+
+  /** The host's prompt as it is sent: trimmed and capped. */
+  const cleanInstructions = (text: string | undefined): string =>
+    (text ?? "").trim().slice(0, MAX_INSTRUCTIONS_LENGTH);
+
+  /**
+   * Ask Claude for `needed` questions that are really new, and check that
+   * they are.
+   *
+   * More candidates are asked for than are needed, with every question
+   * already in the game listed as off limits; the candidates are then
+   * checked here against `compareWith` (and each other), because a model
+   * told not to repeat something still sometimes does. Too few survive, and
+   * it asks once more with the rejects added to the list. None survive
+   * that, and it says so rather than accept a duplicate: the duplicate was
+   * the bug this exists to fix.
+   *
+   * Placeholders are never an answer here. Generation that falls back
+   * returns its reason, and the caller changes nothing.
+   */
+  const generateDistinct = async (args: {
+    category: string;
+    needed: number;
+    formats: QuestionType[];
+    difficulty: QuestionDifficulty;
+    instructions?: string;
+    basis?: Question;
+    compareWith: Question[];
+    exactOnly?: Question[];
+    avoid: string[];
+  }): Promise<{ ok: true; questions: Question[] } | { ok: false; reason: string }> => {
+    const picked: Question[] = [];
+    let avoid = [...args.avoid];
+
+    for (let attempt = 0; attempt < 2 && picked.length < args.needed; attempt++) {
+      const want = args.needed - picked.length;
+      const result = await generateQuestions(
+        args.category,
+        candidateCount(want),
+        args.formats,
+        args.difficulty,
+        { avoid, instructions: args.instructions, basis: args.basis },
+      );
+      if (result.usedFallback) {
+        return { ok: false, reason: result.error ?? "Question generation failed." };
+      }
+      const { picked: fresh, rejected } = partitionDistinct(
+        playableQuestions(result.questions),
+        [...args.compareWith, ...picked],
+        want,
+        args.exactOnly,
+      );
+      picked.push(...fresh);
+      avoid = [...avoid, ...rejected.map(avoidLine), ...fresh.map(avoidLine)];
+    }
+
+    if (picked.length === 0) {
+      return {
+        ok: false,
+        reason:
+          "Couldn't find a question different enough from the others — try a prompt or a different format.",
+      };
+    }
+    return { ok: true, questions: withFreshIds(picked) };
+  };
+
   /**
    * Rewrite one question in place.
    *
-   * Rounds are named by their number rather than by their category, here and
-   * in the two functions below. A game with more rounds than categories plays
-   * one twice, and an id lookup would have edited whichever copy came first
-   * however many times the host clicked — on a round they were not looking at.
+   * By default the replacement is a fresh question in the same format at the
+   * question's own level, and it has to be different — from the question it
+   * replaces and from everything else in the round. The options change any of
+   * that: another level, another format (or any the host allows), a prompt of
+   * its own, or "same idea", which keeps the subject and rewrites it at the
+   * new level instead of starting over.
    */
   const regenerateQuestion = async (
     roundNumber: number,
     questionIndex: number,
-  ): Promise<boolean> => {
-    const roundIndex = stateRef.current.roundsConfig.findIndex(
-      (rc) => rc.roundNumber === roundNumber,
-    );
-    if (roundIndex === -1) return false;
+    opts: RegenerateOptions = {},
+  ): Promise<ReviewResult> => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    const original = round?.questions[questionIndex];
+    if (!round || !original) return { ok: false, reason: "That question is no longer in the game." };
+    const reviewId = reviewIdFor(roundNumber);
+    if (!reviewId) return { ok: false, reason: "That round is no longer in the game." };
 
-    const roundConfig = stateRef.current.roundsConfig[roundIndex];
-    if (!roundConfig.questions[questionIndex]) return false;
+    const sameIdea = opts.mode === "same-idea";
+    const others = round.questions.filter((q) => q.id !== original.id);
+    const format = opts.format;
+    // The slot's own format unless the host chose another: somebody swapping
+    // out a pin question wants a different pin question, not a surprise
+    // true/false.
+    const formats =
+      format === "any"
+        ? allowedFormats()
+        : [format ?? original.type ?? QuestionType.MULTIPLE_CHOICE];
+    const everything = avoidListFor(stateRef.current.roundsConfig);
 
-    try {
-      // The replacement keeps the slot's format: a host who swaps out a pin
-      // question wants a different pin question, not a surprise true/false.
-      const result = await generateQuestions(
-        roundConfig.category.name,
-        1,
-        [roundConfig.questions[questionIndex].type ?? QuestionType.MULTIPLE_CHOICE],
-        stateRef.current.questionDifficulty,
-      );
-      // A placeholder is not a replacement. Leaving the original in place and
-      // saying so beats swapping a real question for "generation failed".
-      if (result.usedFallback || result.questions.length === 0) return false;
+    const result = await generateDistinct({
+      category: round.category.name,
+      needed: 1,
+      formats,
+      difficulty: opts.difficulty ?? original.difficulty ?? stateRef.current.questionDifficulty,
+      instructions: cleanInstructions(opts.instructions) || cleanInstructions(round.instructions),
+      basis: sameIdea ? original : undefined,
+      // Fresh: different from everything in the round, the original included.
+      // Same idea: sharing the original's subject is the point, so it is only
+      // refused word for word — but it still may not copy another question.
+      compareWith: sameIdea ? others : round.questions,
+      exactOnly: sameIdea ? [original] : [],
+      // The original stays off the avoid list in "same idea" mode: the request
+      // already names it, and also listing it as forbidden would tell the
+      // model to avoid the very subject it was asked to rewrite.
+      avoid: sameIdea ? everything.filter((line) => line !== avoidLine(original)) : everything,
+    });
+    if (!result.ok) return result;
+    const replacement = result.questions[0];
 
-      setState((prev) => {
-        const target = prev.roundsConfig.findIndex(
-          (rc) => rc.roundNumber === roundNumber,
-        );
-        if (target === -1) return prev;
-
-        const questions = [...prev.roundsConfig[target].questions];
-        if (!questions[questionIndex]) return prev;
-        questions[questionIndex] = result.questions[0];
-
-        const roundsConfig = [...prev.roundsConfig];
-        roundsConfig[target] = { ...roundsConfig[target], questions };
-        return { ...prev, roundsConfig };
-      });
-      return true;
-    } catch (error) {
-      console.error("Error regenerating question:", error);
-      return false;
+    // Checked here as well as in the update below, because the update runs
+    // later and cannot report back: the question may have been dropped, or
+    // edited by hand, while this one was being written.
+    const stillThere = stateRef.current.roundsConfig
+      .find((rc) => rc.reviewId === reviewId)
+      ?.questions.some((q) => q.id === original.id);
+    if (!stillThere || stateRef.current.phase !== GamePhase.REVIEW) {
+      return {
+        ok: false,
+        reason: "The question changed while its replacement was being written, so nothing was replaced.",
+      };
     }
+
+    setState((prev) => {
+      const next = withRoundQuestions(
+        prev,
+        (rc) => rc.reviewId === reviewId,
+        (rc) => {
+          const at = rc.questions.findIndex((q) => q.id === original.id);
+          if (at === -1) return null;
+          const questions = [...rc.questions];
+          questions[at] = replacement;
+          return questions;
+        },
+      );
+      // A pinned question rewritten on purpose stays pinned.
+      const locked = next.lockedQuestionIds ?? [];
+      return next !== prev && locked.includes(original.id)
+        ? { ...next, lockedQuestionIds: locked.map((id) => (id === original.id ? replacement.id : id)) }
+        : next;
+    });
+    return { ok: true };
+  };
+
+  /** The formats a batch is written in: the host's pick for it, or the game's mix. */
+  const batchFormats = (formats: QuestionType[] | undefined): QuestionType[] =>
+    formats && formats.length > 0
+      ? formatsToGenerate(formats, stateRef.current.typedAnswersEnabled)
+      : allowedFormats();
+
+  /**
+   * Rewrite a whole category, around the questions the host pinned.
+   *
+   * Pinned questions stay in their places and every other slot gets a new
+   * question, distinct from the pinned ones, from the questions it replaces
+   * and from every other round. `count` makes the round longer or shorter.
+   */
+  const regenerateRound = async (
+    roundNumber: number,
+    opts: RoundGenerationOptions = {},
+  ): Promise<ReviewResult> => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    if (!round) return { ok: false, reason: "That round is no longer in the game." };
+    const reviewId = reviewIdFor(roundNumber);
+    if (!reviewId) return { ok: false, reason: "That round is no longer in the game." };
+
+    const lockedIds = new Set(stateRef.current.lockedQuestionIds ?? []);
+    const pinned = round.questions.filter((q) => lockedIds.has(q.id));
+    const length = Math.max(1, Math.min(30, opts.count ?? round.questions.length));
+    const needed = length - pinned.length;
+    if (needed <= 0) {
+      return {
+        ok: false,
+        reason: "Every question in this round is pinned — unpin the ones you want rewritten.",
+      };
+    }
+    const otherRounds = stateRef.current.roundsConfig.filter((rc) => rc.reviewId !== reviewId);
+
+    const result = await generateDistinct({
+      category: round.category.name,
+      needed,
+      formats: batchFormats(opts.formats),
+      difficulty: opts.difficulty ?? stateRef.current.questionDifficulty,
+      instructions: cleanInstructions(opts.instructions) || cleanInstructions(round.instructions),
+      compareWith: [...round.questions, ...otherRounds.flatMap((rc) => rc.questions)],
+      avoid: avoidListFor(stateRef.current.roundsConfig),
+    });
+    if (!result.ok) return result;
+
+    if (!stateRef.current.roundsConfig.some((rc) => rc.reviewId === reviewId)) {
+      return { ok: false, reason: "That round was dropped while it was being rewritten." };
+    }
+    setState((prev) =>
+      withRoundQuestions(
+        prev,
+        (rc) => rc.reviewId === reviewId,
+        // The pins as they stand now, not as they stood when this started.
+        (rc) => replaceUnlocked(rc.questions, prev.lockedQuestionIds ?? [], result.questions),
+      ),
+    );
+    return result.questions.length < needed
+      ? { ok: true, note: `Only ${result.questions.length} of ${needed} came back different enough from the rest.` }
+      : { ok: true };
+  };
+
+  /** More questions on the end of a round, each one new to the whole game. */
+  const addGeneratedQuestions = async (
+    roundNumber: number,
+    count: number,
+    opts: Omit<RoundGenerationOptions, "count"> = {},
+  ): Promise<ReviewResult> => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    if (!round) return { ok: false, reason: "That round is no longer in the game." };
+    const reviewId = reviewIdFor(roundNumber);
+    if (!reviewId) return { ok: false, reason: "That round is no longer in the game." };
+    const needed = Math.max(1, Math.min(20, Math.round(count)));
+
+    const result = await generateDistinct({
+      category: round.category.name,
+      needed,
+      formats: batchFormats(opts.formats),
+      difficulty: opts.difficulty ?? stateRef.current.questionDifficulty,
+      instructions: cleanInstructions(opts.instructions) || cleanInstructions(round.instructions),
+      compareWith: stateRef.current.roundsConfig.flatMap((rc) => rc.questions),
+      avoid: avoidListFor(stateRef.current.roundsConfig),
+    });
+    if (!result.ok) return result;
+
+    if (!stateRef.current.roundsConfig.some((rc) => rc.reviewId === reviewId)) {
+      return { ok: false, reason: "That round was dropped while its questions were being written." };
+    }
+    setState((prev) =>
+      withRoundQuestions(prev, (rc) => rc.reviewId === reviewId, (rc) => [...rc.questions, ...result.questions]),
+    );
+    return result.questions.length < needed
+      ? { ok: true, note: `Only ${result.questions.length} of ${needed} came back different enough from the rest.` }
+      : { ok: true };
+  };
+
+  /**
+   * Read the host's own question exactly as an imported row would be read —
+   * the same converter, the same reasons when it refuses — and add it.
+   */
+  const addManualQuestion = (roundNumber: number, row: EditorRow): ReviewResult => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    if (!round) return { ok: false, reason: "That round is no longer in the game." };
+    const converted = editorRowToQuestion(row, round.category.name, uniqueId("manual"));
+    if ("skip" in converted) return { ok: false, reason: converted.skip };
+    const question = converted.question;
+    setState((prev) =>
+      withRoundQuestions(prev, (rc) => rc.roundNumber === roundNumber, (rc) => [...rc.questions, question]),
+    );
+    return { ok: true };
+  };
+
+  /**
+   * The host's edit of a question, through the same converter. The id stays,
+   * so a pin and the question's place in the round both survive the edit.
+   */
+  const updateQuestion = (roundNumber: number, questionIndex: number, row: EditorRow): ReviewResult => {
+    const round = stateRef.current.roundsConfig.find((rc) => rc.roundNumber === roundNumber);
+    const original = round?.questions[questionIndex];
+    if (!round || !original) return { ok: false, reason: "That question is no longer in the game." };
+    const converted = editorRowToQuestion(row, round.category.name, original.id);
+    if ("skip" in converted) return { ok: false, reason: converted.skip };
+    // A typo fixed is still the question Claude wrote at that level; a new
+    // format is a new question, and nobody has said how hard it is.
+    const edited: Question =
+      original.difficulty && converted.question.type === original.type
+        ? { ...converted.question, difficulty: original.difficulty }
+        : converted.question;
+    setState((prev) =>
+      withRoundQuestions(
+        prev,
+        (rc) => rc.roundNumber === roundNumber,
+        (rc) => rc.questions.map((q) => (q.id === original.id ? edited : q)),
+      ),
+    );
+    return { ok: true };
+  };
+
+  /**
+   * Reorder a round. The order on the review screen is the order the round
+   * is dealt in — `startRound` copies the list as it stands — so this is how
+   * a host decides which question opens and which one closes.
+   */
+  const moveQuestion = (roundNumber: number, from: number, to: number) => {
+    setState((prev) =>
+      withRoundQuestions(prev, (rc) => rc.roundNumber === roundNumber, (rc) => moveItem(rc.questions, from, to)),
+    );
+  };
+
+  /** Take a question out of one round and put it on the end of another. */
+  const moveQuestionToRound = (fromRound: number, questionIndex: number, toRound: number) => {
+    setState((prev) => {
+      if (prev.phase !== GamePhase.REVIEW || fromRound === toRound) return prev;
+      const source = prev.roundsConfig.find((rc) => rc.roundNumber === fromRound);
+      const question = source?.questions[questionIndex];
+      // A round keeps its last question, as `removeQuestion` does.
+      if (!source || !question || source.questions.length <= 1) return prev;
+      if (!prev.roundsConfig.some((rc) => rc.roundNumber === toRound)) return prev;
+      const taken = withRoundQuestions(prev, (rc) => rc.roundNumber === fromRound, (rc) =>
+        rc.questions.filter((q) => q.id !== question.id),
+      );
+      return withRoundQuestions(taken, (rc) => rc.roundNumber === toRound, (rc) => [
+        ...rc.questions,
+        // It belongs to the new category now, which is what the room is told.
+        { ...question, category: rc.category.name },
+      ]);
+    });
+  };
+
+  const toggleQuestionLock = (questionId: string) => {
+    setState((prev) => {
+      const locked = prev.lockedQuestionIds ?? [];
+      return {
+        ...prev,
+        lockedQuestionIds: locked.includes(questionId)
+          ? locked.filter((id) => id !== questionId)
+          : [...locked, questionId],
+      };
+    });
+  };
+
+  /**
+   * The category's standing prompt. Stored as typed — trimming every
+   * keystroke would eat the space between two words — and cleaned up when a
+   * regeneration sends it.
+   */
+  const setRoundInstructions = (roundNumber: number, text: string) => {
+    setState((prev) => ({
+      ...prev,
+      roundsConfig: prev.roundsConfig.map((rc) =>
+        rc.roundNumber === roundNumber
+          ? { ...rc, instructions: text.slice(0, MAX_INSTRUCTIONS_LENGTH) }
+          : rc,
+      ),
+    }));
+  };
+
+  /**
+   * The category a typed name means: one from the host's pool or the
+   * built-in list (with its own icon and colour), the seasonal one, or a
+   * new one styled the way an imported category is.
+   */
+  const categoryNamed = (name: string): Category => {
+    const key = name.trim().toLowerCase();
+    const known = [...readCategoryPool(), ...CATEGORIES, CHRISTMAS_CATEGORY].find(
+      (category) => category.name.toLowerCase() === key,
+    );
+    return known ?? categoryFor(name.trim());
+  };
+
+  /** Generate a whole new category and add it to the game as a round. */
+  const addRound = async (categoryName: string, opts: RoundGenerationOptions = {}): Promise<ReviewResult> => {
+    const name = categoryName.trim();
+    if (!name) return { ok: false, reason: "Give the category a name first." };
+    const category = categoryNamed(name);
+    const count = Math.max(1, Math.min(20, opts.count ?? (stateRef.current.questionsPerRound || 5)));
+
+    const result = await generateDistinct({
+      category: category.name,
+      needed: count,
+      formats: batchFormats(opts.formats),
+      difficulty: opts.difficulty ?? stateRef.current.questionDifficulty,
+      instructions: cleanInstructions(opts.instructions),
+      compareWith: stateRef.current.roundsConfig.flatMap((rc) => rc.questions),
+      avoid: avoidListFor(stateRef.current.roundsConfig),
+    });
+    if (!result.ok) return result;
+    if (stateRef.current.phase !== GamePhase.REVIEW) {
+      return { ok: false, reason: "The review screen was closed before the category was written." };
+    }
+
+    const instructions = cleanInstructions(opts.instructions);
+    setState((prev) => {
+      if (prev.phase !== GamePhase.REVIEW) return prev;
+      const roundsConfig = renumberRounds([
+        ...prev.roundsConfig,
+        {
+          roundNumber: prev.roundsConfig.length + 1,
+          category,
+          questions: result.questions.map((q) => ({ ...q, category: category.name })),
+          reviewId: uniqueId("round"),
+          ...(instructions ? { instructions } : {}),
+        },
+      ]);
+      return {
+        ...prev,
+        roundsConfig,
+        totalRounds: roundsConfig.length,
+        questionsPerRound: longestRound(roundsConfig),
+      };
+    });
+    return result.questions.length < count
+      ? { ok: true, note: `Only ${result.questions.length} of ${count} came back different enough from the rest.` }
+      : { ok: true };
+  };
+
+  /* ---------------------------------------------------------------- *
+   * Drafts
+   *
+   * The review is the expensive part of setting up a night, so it can be
+   * kept: saved by name on purpose, and autosaved on every change as a net
+   * for the reload nobody meant. See `services/drafts`.
+   * ---------------------------------------------------------------- */
+
+  const draftInput = (current: GameState): DraftInput => ({
+    roundsConfig: current.roundsConfig,
+    questionDifficulty: current.questionDifficulty,
+    lockedQuestionIds: current.lockedQuestionIds ?? [],
+    contentWarning: current.contentWarning,
+    imported: Boolean(current.importPreview && current.importPreview.length > 0),
+    linkedDraftId: current.reviewDraftId ?? null,
+  });
+
+  // Written a beat after the last change rather than on every one: dragging
+  // a question down a round is a change per slot it passes.
+  useEffect(() => {
+    if (state.phase !== GamePhase.REVIEW || !state.isHost || state.roundsConfig.length === 0) return;
+    const timer = setTimeout(() => {
+      // Checked again when it fires: the game may have been approved, which
+      // clears the autosave, in the 800 ms since.
+      if (stateRef.current.phase === GamePhase.REVIEW) writeAutosave(draftInput(stateRef.current));
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [
+    state.phase,
+    state.isHost,
+    state.roundsConfig,
+    state.lockedQuestionIds,
+    state.questionDifficulty,
+    state.contentWarning,
+  ]);
+
+  const saveReviewDraft = (name?: string): SaveDraftResult => {
+    const current = stateRef.current;
+    const result = saveDraft(draftInput(current), { id: current.reviewDraftId ?? null, name });
+    if (result.ok) setState((prev) => ({ ...prev, reviewDraftId: result.draft.id }));
+    return result;
+  };
+
+  /**
+   * Open a draft on the review screen, from wherever the host is setting up.
+   * It brings its own night's level and pins with it; the importer's file
+   * does not come back, so RE-CUT THE IMPORT is not offered on a draft.
+   */
+  const loadReviewDraft = (id: string): ReviewResult => {
+    const draft = getDraft(id);
+    if (!draft) return { ok: false, reason: "That draft could not be read, so nothing was loaded." };
+    setState((prev) => ({
+      ...prev,
+      isHost: true,
+      roundsConfig: withReviewIds(draft.roundsConfig),
+      totalRounds: draft.totalRounds,
+      questionsPerRound: draft.questionsPerRound,
+      questionDifficulty: draft.questionDifficulty,
+      lockedQuestionIds: draft.lockedQuestionIds ?? [],
+      contentWarning: draft.contentWarning ?? null,
+      reviewDraftId: id === AUTOSAVE_ID ? (draft.linkedDraftId ?? null) : draft.id,
+      importPreview: null,
+      loading: false,
+      error: null,
+      phase: GamePhase.REVIEW,
+    }));
+    return { ok: true };
+  };
+
+  const deleteReviewDraft = (id: string) => {
+    deleteDraft(id);
+    setState((prev) => (prev.reviewDraftId === id ? { ...prev, reviewDraftId: null } : prev));
   };
 
   /**
@@ -3445,6 +4079,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         playAgain,
         regenerateQuestion,
         removeQuestion,
+        regenerateRound,
+        addGeneratedQuestions,
+        addManualQuestion,
+        updateQuestion,
+        moveQuestion,
+        moveQuestionToRound,
+        toggleQuestionLock,
+        setRoundInstructions,
+        addRound,
+        saveReviewDraft,
+        loadReviewDraft,
+        deleteReviewDraft,
         removeRound,
         revealLaneNow,
         toggleLanePaused,

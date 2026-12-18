@@ -207,12 +207,43 @@ export interface Question {
   image?: string;
   /** Seconds on the clock for this question, when not the type's default. */
   timeLimit?: number;
+  /**
+   * The level the question was written at, when Claude wrote it. Only the
+   * review screen reads it — a badge on the card, and the level a "same
+   * idea, different difficulty" rewrite starts from. Imported and hand-written
+   * questions have none: nobody said how hard they are.
+   */
+  difficulty?: QuestionDifficulty;
 }
 
 export interface RoundConfig {
   roundNumber: number;
   category: Category;
+  /**
+   * In play order. The review screen can reorder them, and the round is dealt
+   * in exactly this order (`startRound` copies the list as it stands), so what
+   * the host sees numbered 1, 2, 3 is what the room plays 1, 2, 3.
+   */
   questions: Question[];
+  /**
+   * A handle for this round that survives renumbering, for the review screen.
+   *
+   * Edits to a round name it by `roundNumber`, which is right for a click: it
+   * is the number on the panel the host clicked. But a regeneration takes
+   * seconds, and if another round is dropped in the meantime every round after
+   * it is renumbered — the answer would land on the wrong category. So an
+   * edit that waits on Claude notes this id when it starts and applies to
+   * whichever round still carries it when it finishes, or to nothing if that
+   * round is gone. Absent on rounds from before the review screen had it.
+   */
+  reviewId?: string;
+  /**
+   * The host's standing instructions for this category's questions ("all about
+   * 80s movies", "nothing about sports stats"), used by every regeneration in
+   * the round unless one is given a prompt of its own. Review-time only;
+   * nothing in a live game reads it.
+   */
+  instructions?: string;
 }
 
 /** One player's answer to the question their match is currently on. */
@@ -596,6 +627,18 @@ export interface GameState {
   // Set when the room was opened but could not be carried to other devices, so
   // the host learns that phones cannot join *before* the room tries to.
   roomWarning: string | null;
+  /**
+   * Questions the host has pinned on the review screen. A category-wide
+   * regenerate rewrites everything else in the round and leaves these in
+   * their places. Ids, so a pin follows its question when the round is
+   * reordered. Optional because nothing outside review ever sets it.
+   */
+  lockedQuestionIds?: string[];
+  /**
+   * The saved draft the review screen was loaded from, or last saved as. A
+   * second SAVE DRAFT overwrites that draft rather than piling up copies.
+   */
+  reviewDraftId?: string | null;
 }
 
 /**

@@ -42,6 +42,14 @@ export const CATEGORIES: Category[] = [
   { id: 'food', name: 'Food', icon: '🍔', color: 'bg-amber-500' },
 ];
 
+/**
+ * The seasonal category. Not in `CATEGORIES`, so an ordinary night never
+ * draws it — a generated game under the Christmas theme deals it in as one of
+ * its rounds instead (see `generateGame`), and a host can add it to any game
+ * from the review screen's ADD A CATEGORY.
+ */
+export const CHRISTMAS_CATEGORY: Category = { id: 'christmas', name: 'Christmas', icon: '🎄', color: 'bg-red-500' };
+
 export const BOT_NAMES = [
   'QuizMaster99', 'TriviaTitan', 'BrainyBot', 'FastFinger', 'KnowItAll', 'Guesser', 'SmartyPants', 'QuizWiz'
 ];

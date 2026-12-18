@@ -344,9 +344,11 @@ prompt above in claude.ai.
   game setup; a `TYPE_ANSWER` row in the file is left out otherwise, and the
   review screen says how many.
 - **Regenerate the weak rows, not the file.** The review screen's regenerate
-  button rewrites one question at the night's difficulty setting, in the same
-  format. For a file, delete the row and run the category again with an
-  avoid-list.
+  button rewrites one question in the same format at its own level, checked
+  against the rest of the round so it is not the same question reworded; its
+  options pick another level (EXPERT included), another format, or a prompt
+  for that question. For a file, delete the row and run the category again
+  with an avoid-list.
 
 ## Before you play it
 
