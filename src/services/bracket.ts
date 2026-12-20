@@ -1314,27 +1314,38 @@ export const matchTable = (rounds: BracketRound[], matchNumber: number): MatchRo
   const rows = new Map<string, MatchRow>();
   const order: string[] = [];
 
-  played.forEach((round, index) =>
+  const rowFor = (playerId: string): MatchRow => {
+    if (!rows.has(playerId)) {
+      order.push(playerId);
+      rows.set(playerId, {
+        playerId,
+        score: 0,
+        points: 0,
+        categories: played.map(() => null),
+        places: PLACE_MULTIPLIERS.map(() => 0),
+      });
+    }
+    return rows.get(playerId)!;
+  };
+
+  played.forEach((round, index) => {
     round.matchups.forEach((seat) => {
-      if (!rows.has(seat.playerAId)) {
-        order.push(seat.playerAId);
-        rows.set(seat.playerAId, {
-          playerId: seat.playerAId,
-          score: 0,
-          points: 0,
-          categories: played.map(() => null),
-          places: PLACE_MULTIPLIERS.map(() => 0),
-        });
-      }
-      const row = rows.get(seat.playerAId)!;
+      const row = rowFor(seat.playerAId);
       const points = seat.scoreA ?? 0;
       const bonus = seat.winBonus ?? 0;
       row.points += points;
       row.score += points + bonus;
       row.categories[index] = points + bonus;
       if (seat.place) row.places[seat.place - 1] += 1;
-    }),
-  );
+    });
+    // A latecomer dealt in partway through the match starts it on the credit
+    // for the categories they missed, not on nothing. Added after the
+    // round's own seats, so it never moves anybody up the draw order that
+    // the ties fall back on.
+    (round.lateCredits ?? []).forEach((credit) => {
+      rowFor(credit.playerId).score += credit.score;
+    });
+  });
 
   const drawn = new Map(order.map((id, index) => [id, index]));
   const byPlaces = (a: MatchRow, b: MatchRow) => {
@@ -1444,10 +1455,37 @@ export const matchPlayStandings = <T extends StandingLike>(
  * player can enter on is one that opens a match.
  */
 export const fieldIsHeldFor = (
-  state: { freeForAll?: boolean; matchPlay?: boolean },
+  state: { freeForAll?: boolean; matchPlay?: boolean; totalRounds?: number },
   roundNumber: number,
 ): boolean =>
-  Boolean(state.freeForAll && state.matchPlay) && !isMatchOpener(roundNumber);
+  Boolean(state.freeForAll && state.matchPlay) &&
+  !isMatchOpener(roundNumber) &&
+  // The last match has no next one to wait for. Holding the field there
+  // would shut a latecomer out of the night's final match altogether, so it
+  // takes them partway through instead — credited for the categories they
+  // missed (`matchCreditFor`), so they can still win it.
+  !(
+    state.totalRounds !== undefined &&
+    matchOpensWith(matchNumberOf(roundNumber) + 1) > state.totalRounds
+  );
+
+/**
+ * What a latecomer seated in `roundNumber` is owed for the categories of its
+ * match already played without them: for each, the lowest score anybody made
+ * in it, bonus included. Zero on a match's first category, where there is
+ * nothing to make up.
+ */
+export const matchCreditFor = (rounds: BracketRound[], roundNumber: number): number =>
+  roundsOfMatch(rounds, matchNumberOf(roundNumber))
+    .filter((round) => round.roundNumber < roundNumber && round.matchups.length > 0)
+    .reduce(
+      (total, round) =>
+        total +
+        Math.min(
+          ...round.matchups.map((seat) => (seat.scoreA ?? 0) + (seat.winBonus ?? 0)),
+        ),
+      0,
+    );
 
 /** A side that would hand out a genuine bye: odd, and more than a lone player. */
 const owesBye = (ids: string[]): boolean => ids.length >= 3 && ids.length % 2 === 1;

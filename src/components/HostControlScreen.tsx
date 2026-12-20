@@ -81,6 +81,7 @@ import {
   SkipForward,
   Swords,
   Tablet,
+  TimerOff,
   Trophy,
   Tv,
   UserPlus,
@@ -677,6 +678,71 @@ const EndGameControl: React.FC = () => {
   );
 };
 
+/**
+ * Close the question every player is on, at every table.
+ *
+ * It ends live questions — anybody who has not locked in scores nothing for
+ * the one they are on — so it asks first whenever anybody is still answering,
+ * and says that moving the big screen on is a different button. The two were
+ * easy to mix up mid-round, and mixing them up took a question off the whole
+ * room.
+ */
+const CloseAllControl: React.FC<{ onConfirm: () => void }> = ({ onConfirm }) => {
+  const game = useGame();
+  const [confirming, setConfirming] = React.useState(false);
+  // Every seat this closes — away players' included. The room is not
+  // waiting on them, but a question they are still on is closed all the same.
+  const away = awayIds(game);
+  const open = game.lanes
+    .flatMap((lane) => lane.seats)
+    .filter((seat) => seat.status === LaneStatus.ANSWERING);
+  const answering = open.length;
+  const awayAnswering = open.filter((seat) => away.has(seat.playerId)).length;
+
+  if (!confirming) {
+    return (
+      <Button
+        variant="secondary"
+        onClick={() => (answering > 0 ? setConfirming(true) : onConfirm())}
+        className="flex items-center gap-2 py-1.5 px-3 text-xs"
+        title="End the question every player is on right now"
+      >
+        <TimerOff size={14} /> Time's up at every table
+      </Button>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-2 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-2.5">
+      <p className="text-xs text-amber-100 leading-snug">
+        Ends the question {answering} player{answering === 1 ? " is" : "s are"} on
+        right now{awayAnswering > 0 ? ` (${awayAnswering} of them away)` : ""} —
+        anyone who has not locked in scores nothing for it. To move the big
+        screen on instead, use MOVE THE ROOM ON.
+      </p>
+      <div className="flex items-center justify-end gap-2">
+        <Button
+          variant="secondary"
+          onClick={() => setConfirming(false)}
+          className="py-1.5 px-3 text-xs"
+        >
+          Keep the clocks running
+        </Button>
+        <Button
+          variant="danger"
+          onClick={() => {
+            setConfirming(false);
+            onConfirm();
+          }}
+          className="py-1.5 px-3 text-xs"
+        >
+          Time's up for everyone
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 /** Every match, side by side. */
 const LaneBoard: React.FC = () => {
   const { lanes, setAllLanesPaused, addTimeToAllLanes, revealAllLanesNow } =
@@ -708,13 +774,7 @@ const LaneBoard: React.FC = () => {
         >
           +10s to everyone
         </Button>
-        <Button
-          variant="secondary"
-          onClick={revealAllLanesNow}
-          className="py-1.5 px-3 text-xs"
-        >
-          Close every table's question
-        </Button>
+        <CloseAllControl onConfirm={revealAllLanesNow} />
 
         {/* Away from the three buttons that only nudge the round along: this
             is the one that ends it. */}
@@ -752,6 +812,8 @@ const RoomScreenPanel: React.FC = () => {
     advanceBroadcastNow,
     markPlayerInactive,
     freeForAll,
+    broadcastAnswerShown,
+    setRoomAnswerShown,
   } = game;
 
   const index = broadcastIndex(game);
@@ -801,7 +863,9 @@ const RoomScreenPanel: React.FC = () => {
         <div
           className="h-full bg-neon-green transition-all duration-500"
           style={{
-            width: `${lanes.length ? (through / lanes.length) * 100 : 0}%`,
+            // Out of the tables the room is waiting on, the same count as the
+            // label above — a table of away players is in neither.
+            width: `${waitedOn.length ? (through / waitedOn.length) * 100 : 0}%`,
           }}
         />
       </div>
@@ -809,9 +873,29 @@ const RoomScreenPanel: React.FC = () => {
       {revealing ? (
         <>
           <div className="text-xs font-mono uppercase tracking-widest text-green-400">
-            Big screen shows everyone locked in
-            {autoAdvance ? ` · moves on in ${broadcastRevealSecondsLeft}s` : ""}
+            {broadcastAnswerShown
+              ? "Big screen shows the answer · holding until you move on"
+              : `Big screen shows everyone locked in${
+                  autoAdvance ? ` · moves on in ${broadcastRevealSecondsLeft}s` : ""
+                }`}
           </div>
+          {/* The room's answer, on the projector. Only here, once the field
+              is through the question, so it can never reach somebody still
+              answering it. */}
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => setRoomAnswerShown(!broadcastAnswerShown)}
+            className="flex items-center justify-center gap-2 py-2 text-sm"
+            title={
+              broadcastAnswerShown
+                ? "Take the answer off the big screen"
+                : "Put this question's answer on the big screen. It holds there until you move the room on."
+            }
+          >
+            {broadcastAnswerShown ? <EyeOff size={16} /> : <Eye size={16} />}
+            {broadcastAnswerShown ? "HIDE THE ANSWER" : "SHOW ANSWER ON BIG SCREEN"}
+          </Button>
           <Button
             variant="neon"
             fullWidth
@@ -823,8 +907,9 @@ const RoomScreenPanel: React.FC = () => {
         </>
       ) : (
         <div className="text-xs font-mono uppercase tracking-widest text-slate-500">
-          Waiting on the slowest player. No answers go up until the round is
-          over — the answer key follows the last match.
+          Waiting on the slowest player. Once everyone is through, you can put
+          this answer on the big screen; otherwise the answer key follows the
+          last match.
         </div>
       )}
 

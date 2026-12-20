@@ -3,6 +3,7 @@ import {
   buildFirstRound,
   enterRound,
   fieldIsHeldFor,
+  matchCreditFor,
   matchNumberOf,
   matchOpensWith,
   openingOptions,
@@ -38,6 +39,91 @@ export const takesNewPlayers = (state: Pick<GameState, "phase">): boolean =>
 /** Waiting on the host: on the bench, and not yet dealt in. */
 export const awaitingHost = (player: Pick<Player, "benched" | "entering">): boolean =>
   Boolean(player.benched && !player.entering);
+
+/* ------------------------------------------------------------------ *
+ * Late credit
+ *
+ * A latecomer who starts on nothing is playing for nothing: every place at
+ * the end of the night is decided on totals, redemption points or matches
+ * won, and the room has a head start on all three. So they are credited the
+ * way a pub quiz credits a team that walks in after round two — with the
+ * lowest score anybody in the field has. That puts them level with last
+ * place, never ahead of anybody who was on time, and leaves them a real
+ * chance to win.
+ * ------------------------------------------------------------------ */
+
+/**
+ * The lowest total and the lowest redemption score among the players a
+ * latecomer is joining. Not the bench, not anybody marked away (a phone left
+ * on a table all night would make the credit nothing), and not a host who is
+ * running the room rather than playing it.
+ */
+export const lateCreditFor = (
+  state: Pick<GameState, "players" | "hostAnsweringEnabled">,
+  playerId: string,
+): { score: number; redemption: number } => {
+  const field = state.players.filter(
+    (player) =>
+      player.id !== playerId &&
+      !player.benched &&
+      !player.inactive &&
+      !(player.isHost && !state.hostAnsweringEnabled),
+  );
+  if (field.length === 0) return { score: 0, redemption: 0 };
+  return {
+    score: Math.max(0, Math.min(...field.map((player) => player.score))),
+    redemption: Math.max(
+      0,
+      Math.min(...field.map((player) => player.redemptionScore ?? 0)),
+    ),
+  };
+};
+
+/**
+ * Credit a latecomer the moment they are seated in the round numbered
+ * `roundNumber`: their total and redemption points come up to the field's
+ * lowest, and in match play a match already under way also owes them the
+ * lowest score of each category they missed. Once per player — a latecomer
+ * who has been credited is never credited again.
+ */
+export const creditLatecomer = <S extends Pick<GameState, "players" | "bracket" | "hostAnsweringEnabled" | "freeForAll" | "matchPlay">>(
+  state: S,
+  playerId: string,
+  roundNumber: number | null,
+): S => {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.lateCredit !== undefined) return state;
+
+  const credit = lateCreditFor(state, playerId);
+  const players = state.players.map((p) =>
+    p.id === playerId
+      ? {
+          ...p,
+          score: p.score + credit.score,
+          redemptionScore: (p.redemptionScore ?? 0) + credit.redemption,
+          lateCredit: credit.score,
+        }
+      : p,
+  );
+
+  const roundIndex = roundNumber === null ? -1 : roundNumber - 1;
+  const round = state.bracket[roundIndex];
+  const matchCredit =
+    round && state.freeForAll && state.matchPlay
+      ? matchCreditFor(state.bracket, round.roundNumber)
+      : 0;
+  if (!round || matchCredit <= 0) return { ...state, players };
+
+  const bracket = [...state.bracket];
+  bracket[roundIndex] = {
+    ...round,
+    lateCredits: [
+      ...(round.lateCredits ?? []).filter((entry) => entry.playerId !== playerId),
+      { playerId, score: matchCredit },
+    ],
+  };
+  return { ...state, players, bracket };
+};
 
 /**
  * Round one's wheel, before START ROUND. The draw on the screen is a random
@@ -77,8 +163,12 @@ const redrawOpening = (state: GameState): GameState => {
  *   draw the moment it is made, so the round in play is not disturbed.
  * - **In match play** the field is held for a whole match, so anywhere but
  *   the round that opens one they are marked as entering and go into the
- *   draw for the next match's first round. In the last match there is no
- *   next one, and the answer is no.
+ *   draw for the next match's first round. The last match has no next one,
+ *   so it takes them partway through instead; only its final category,
+ *   with no round left after it, says no.
+ * - **A latecomer** is credited the lowest score in the field as they take
+ *   their seat (`creditLatecomer`), so arriving late costs them last place,
+ *   not the night.
  * - **A game with no bracket** — one player, until now — simply takes them,
  *   and on round one's wheel that is a bracket for the first time.
  */
@@ -101,15 +191,22 @@ export const admit = (
     players: prev.players.map((p) => (p.id === playerId ? { ...p, ...changes } : p)),
   });
   const intoField = { benched: false, entering: false, eliminated: false, losersBracket: false };
+  // A latecomer off the bench is credited the field's lowest score as they
+  // are seated; a knocked-out player sent back in keeps the score they have.
+  const credited = (state: GameState, roundNumber: number | null): GameState =>
+    player.benched ? creditLatecomer(state, playerId, roundNumber) : state;
 
   // Checked before "no bracket": a solo game on round one's wheel becomes a
   // real one the moment a second player is dealt in.
   if (openingDrawOpen(prev)) {
-    return { state: redrawOpening(patch(intoField)), reason: null };
+    return { state: credited(redrawOpening(patch(intoField)), 1), reason: null };
   }
 
   if (prev.phase === GamePhase.LOBBY || prev.bracket.length === 0) {
-    return { state: patch(intoField), reason: null };
+    return {
+      state: prev.phase === GamePhase.LOBBY ? patch(intoField) : credited(patch(intoField), null),
+      reason: null,
+    };
   }
 
   // Match play holds the field for a whole match: the only way in is the
@@ -120,16 +217,17 @@ export const admit = (
   if (prev.freeForAll && prev.matchPlay) {
     const held = fieldIsHeldFor(prev, joinsRound);
     // The round they would actually take a seat in: the next match's opener
-    // when the field is held, the round being drawn otherwise.
+    // when the field is held, the round being drawn otherwise. The last
+    // match is never held (`fieldIsHeldFor`): it takes a latecomer partway
+    // through, credited for the categories they missed.
     const seatedIn = held ? matchOpensWith(matchNumberOf(joinsRound) + 1) : joinsRound;
-    // No such round — the game's last match is the one on the table, and
-    // that includes its final category, where the round "after" it would
-    // open a match that will never be played. Saying yes there would mark
+    // No such round — the game's final category is the one on the table, and
+    // the round "after" it will never be played. Saying yes there would mark
     // them as entering a draw nobody makes.
     if (seatedIn > prev.totalRounds) {
       return {
         state: prev,
-        reason: `The field is held for the whole of a match, and this is the last match of the game — ${player.name} cannot be dealt into it.`,
+        reason: `This is the last category of the game — there is no round left to deal ${player.name} into.`,
       };
     }
     if (held) return { state: patch({ entering: true }), reason: null };
@@ -166,7 +264,10 @@ export const admit = (
 
   const bracket = [...prev.bracket];
   bracket[roundIndex] = result.round;
-  return { state: patch(result.player, bracket), reason: null };
+  return {
+    state: credited(patch(result.player, bracket), result.round.roundNumber),
+    reason: null,
+  };
 };
 
 /**

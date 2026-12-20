@@ -81,8 +81,8 @@ const MatchPlayToggle: React.FC<{
     {enabled && (
       <p className="text-xs mt-2 text-slate-500">
         {rounds !== undefined
-          ? `${rounds} round${rounds === 1 ? "" : "s"} loaded: ${matchPlanText(rounds)}. Anyone who joins late is dealt in at the start of the next match.`
-          : `Load a multiple of ${MATCH_ROUNDS} rounds for full matches — anything left over is played as a shorter last match. Anyone who joins late is dealt in at the start of the next match.`}
+          ? `${rounds} round${rounds === 1 ? "" : "s"} loaded: ${matchPlanText(rounds)}. Anyone who joins late is dealt in at the start of the next match — or partway into the last one, credited the lowest score for each category they missed.`
+          : `Load a multiple of ${MATCH_ROUNDS} rounds for full matches — anything left over is played as a shorter last match. Anyone who joins late is dealt in at the start of the next match — or partway into the last one, credited the lowest score for each category they missed.`}
       </p>
     )}
   </div>
